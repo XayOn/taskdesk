@@ -42,15 +42,14 @@
 <header>
   <a href="/">← Monitor</a>
   <select id="pick"></select>
-  <button id="new">Nueva</button>
-  <a id="session" target="_top">Sesión</a>
+  <button id="new" title="Nueva sesión">＋</button>
   <button id="resume" hidden>Reanudar en Run</button>
   <button id="changes" hidden>Cambios</button>
-  <button id="call">Llamar</button>
-  <button id="coord">Llamada maestra</button>
-  <button id="mute" hidden>Silenciar micro</button>
+  <button id="call" title="Llamar">📞</button>
+  <button id="coord" title="Llamada maestra">🧭</button>
+  <button id="mute" hidden title="Silenciar micro">🎙️</button>
   <label title="Velocidad de lectura">🔊 <input id="rate" type="range" min="0.8" max="2.5" step="0.1"> <span id="rate-value"></span></label>
-  <a href="/_taskdesk/master">Chat maestro</a>
+  <a href="/_taskdesk/master" title="Chat maestro">💬</a>
   <span id="usage"><meter id="five_hour" max="100" low="60" high="85" optimum="0"></meter><meter id="seven_day" max="100" low="60" high="85" optimum="0"></meter></span>
   <span id="alert"></span>
   <span id="state"></span>
@@ -136,7 +135,7 @@ async function load() {
   if (id !== masterId) options.unshift({ id: "chat", label: "Chat maestro" });
   options.unshift({ id: "call", label: "Llamada maestra" });
   $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""}>${o.label}</option>`).join("");
-  if (!id) { note("No hay sesiones: pulsa «Nueva».", "note"); return; }
+  if (!id) { note("No hay sesiones: pulsa ＋.", "note"); return; }
   $("pick").dataset.shown = id;
   const current = tasks.get(id);
   document.querySelector("main").classList.toggle("solo", !current);
@@ -160,7 +159,6 @@ async function load() {
     $("terminal").src = $("graph").src = "about:blank";
     document.querySelector("main").classList.add("solo");
   }, 5000);
-  $("session").href = `/sessions/${id}`;
   runId = runs.find((r) => r.sessionId === id)?.id;
   if (!runId) {
     const { session } = await fetch(`/api/sessions/${id}`).then((r) => r.json());
@@ -197,7 +195,6 @@ async function create(text) {
     const { sessionId } = await fetch(`/api/run/${runId}`).then((r) => r.json());
     if (sessionId) {
       history.replaceState(null, "", `?session=${sessionId}`);
-      $("session").href = `/sessions/${sessionId}`;
       embed(sessionId);
       return;
     }
@@ -331,11 +328,12 @@ const dial = async (button, toMaster) => {
   call.deaf = false;
   $("mute").hidden = !call.active;
   $("mute").classList.remove("on");
-  $("mute").textContent = "Silenciar micro";
-  for (const [b, label] of [[$("call"), "Llamar"], [$("coord"), "Llamada maestra"]]) {
+  $("mute").textContent = "🎙️";
+  for (const [b, label] of [[$("call"), "📞"], [$("coord"), "🧭"]]) {
     const on = call.active && b === button;
     b.classList.toggle("on", on);
-    b.textContent = on ? "Colgar" : label;
+    b.textContent = on ? "📵" : label;
+    b.title = on ? "Colgar" : b === $("call") ? "Llamar" : "Llamada maestra";
   }
 };
 $("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
@@ -347,7 +345,7 @@ $("rate").oninput();
 $("mute").onclick = () => {
   call.deaf = !call.deaf;
   $("mute").classList.toggle("on", call.deaf);
-  $("mute").textContent = call.deaf ? "Micro silenciado" : "Silenciar micro";
+  $("mute").textContent = call.deaf ? "🔇" : "🎙️";
 };
 $("call").onclick = () => dial($("call"), false);
 $("coord").onclick = () => dial($("coord"), true);
@@ -392,7 +390,7 @@ setInterval(async () => {
   seen = wanted.at;
   if (call.active && !coordinating) {
     coordinating = runId;
-    [$("call").textContent, $("coord").textContent] = ["Llamar", "Colgar"];
+    [$("call").textContent, $("coord").textContent, $("coord").title] = ["📞", "📵", "Colgar"];
     $("call").classList.remove("on");
     $("coord").classList.add("on");
   }
