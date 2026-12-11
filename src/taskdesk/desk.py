@@ -12,8 +12,9 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
-from taskdesk.workspace import FOCUS, MONITOR, REGISTRY, ROOT
+from taskdesk.workspace import FOCUS, MONITOR, REGISTRY, ROOT, Workspace
 
 MASTER = REGISTRY.parent / "master"
 MASTER_PROMPT = (
@@ -44,6 +45,12 @@ async def focus(_: Request) -> JSONResponse:
 async def changes(request: Request) -> JSONResponse:
     entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
     return JSONResponse(await asyncio.to_thread(Tasks(Path(entry["worktree"])).changes, entry["task"]))
+
+
+async def step(request: Request) -> Response:
+    entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
+    Editor(Workspace.of(Path(entry["worktree"]))).step(int(request.path_params["direction"]))
+    return Response(status_code=204)
 
 
 async def transcribe(request: Request) -> JSONResponse:
@@ -107,6 +114,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/master", master),
     Route("/_taskdesk/focus", focus),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
+    Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),

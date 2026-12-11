@@ -294,6 +294,11 @@ const call = {
       const words = text.split(" ").filter((w) => /\p{L}/u.test(w));
       if (!words.length || /amara|subt[ií]tulos|gracias por ver/i.test(text) || this.echoes(words)) return;
       this.hush();
+      const step = text.toLowerCase().match(/^(siguiente|anterior)( cambio)?[.!]?$/);
+      if (step && !$("changes").hidden) {
+        fetch(`/_taskdesk/step/${$("pick").dataset.shown}/${step[1] === "siguiente" ? 1 : -1}`, { method: "POST" });
+        return;
+      }
       send(text, true);
     };
     recorder.start();
