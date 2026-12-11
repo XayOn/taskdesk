@@ -21,7 +21,7 @@ def tasks(repo: str | None) -> Tasks:
 
 @mcp.tool(description=f"Git repos under {ROOT} that tasks can be started in.")
 def repos() -> list[str]:
-    return sorted(p.parent.name for p in ROOT.glob("*/.git"))
+    return sorted(str(p.parent.relative_to(ROOT)) for pattern in ("*/.git", "*/*/.git") for p in ROOT.glob(pattern))
 
 
 @mcp.tool(description="Create (or reuse) the worktree of task `number` on `branch` (feat/<N>-slug or fix/<N>-slug) "
