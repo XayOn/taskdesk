@@ -68,6 +68,13 @@ class Tasks:
                     (notes / f"{f}.md").exists() and (notes / f"{f}.md").stat().st_mtime > (workspace.path / f).stat().st_mtime)],
                 "highlighted": Viewer(workspace).show_changes()}
 
+    def changes(self, number: str) -> dict:
+        workspace = self.find(number)
+        changed = workspace.changed()
+        if changed:
+            Editor(workspace).open(workspace.path / changed[0])
+        return {"changed": changed, "highlighted": Viewer(workspace).show_changes(changed[0] if changed else None)}
+
     def check(self, number: str) -> list[dict]:
         workspace = self.find(number)
         scripts = [["uv", "run", "python", str(s)] for s in sorted((workspace.path / "scripts").glob("check_*.py"))]

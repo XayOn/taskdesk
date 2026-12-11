@@ -48,6 +48,12 @@ def task_done(number: str, repo: str | None = None) -> dict:
     return tasks(repo).done(number)
 
 
+@mcp.tool(description="Show the task's changes: highlight every changed node in its dashboard and open the first changed "
+                      f"file in its nvim with the diff folded. Use when the user asks to see the diff or the changes. {REPO}")
+def task_changes(number: str, repo: str | None = None) -> dict:
+    return tasks(repo).changes(number)
+
+
 @mcp.tool(description="Highlight places in the task dashboard and move to the first. Each item: path, path:function "
                       f"or node id. `related`: their direct callers. Returns found and missing items. {REPO}")
 def task_highlight(number: str, targets: list[str], related: list[str] | None = None, repo: str | None = None) -> dict:

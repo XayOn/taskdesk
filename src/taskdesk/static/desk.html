@@ -42,6 +42,7 @@
   <button id="new">Nueva</button>
   <a id="session" target="_top">Sesión</a>
   <button id="resume" hidden>Reanudar en Run</button>
+  <button id="changes" hidden>Cambios</button>
   <button id="call">Llamar</button>
   <button id="coord">Llamada maestra</button>
   <a href="/_taskdesk/master">Chat maestro</a>
@@ -135,6 +136,12 @@ async function load() {
   document.querySelector("main").classList.toggle("solo", !current);
   $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
   $("graph").src = current?.ua_url || "about:blank";
+  $("changes").hidden = !current;
+  $("changes").onclick = async () => {
+    const answer = await fetch(`/_taskdesk/changes/${id}`, { method: "POST" });
+    const shown = answer.ok && await answer.json();
+    $("alert").textContent = shown ? `${shown.changed.length} ficheros cambiados, ${shown.highlighted} nodos resaltados` : `Cambios falló: ${answer.status}`;
+  };
   clearInterval(watch);
   watch = current && setInterval(async () => {
     const { sessions: open } = await fetch("/_taskdesk/sessions").then((r) => r.json());

@@ -12,6 +12,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from taskdesk.tasks import Tasks
 from taskdesk.workspace import FOCUS, MONITOR, REGISTRY, ROOT
 
 MASTER = REGISTRY.parent / "master"
@@ -38,6 +39,11 @@ async def sessions(_: Request) -> JSONResponse:
 
 async def focus(_: Request) -> JSONResponse:
     return JSONResponse({"session": FOCUS.read_text(), "at": FOCUS.stat().st_mtime} if FOCUS.exists() else {})
+
+
+async def changes(request: Request) -> JSONResponse:
+    entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
+    return JSONResponse(await asyncio.to_thread(Tasks(Path(entry["worktree"])).changes, entry["task"]))
 
 
 async def transcribe(request: Request) -> JSONResponse:
@@ -100,6 +106,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/stt", transcribe, methods=["POST"]),
     Route("/_taskdesk/master", master),
     Route("/_taskdesk/focus", focus),
+    Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),
