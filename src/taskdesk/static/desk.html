@@ -9,6 +9,7 @@
   header { display: flex; gap: 12px; align-items: center; padding: 6px 12px; background: #161a22; border-bottom: 1px solid #262b36; }
   header a, header button, header select { color: inherit; background: #222836; border: 1px solid #333a4a; border-radius: 6px; padding: 4px 10px; font: inherit; text-decoration: none; cursor: pointer; }
   header button.on { background: #b91c1c; border-color: #ef4444; }
+  #rate { width: 90px; vertical-align: middle; }
   #alert { margin-left: auto; color: #fbbf24; }
   #state { opacity: .7; }
   main { display: grid; grid-template: 60fr 40fr / min(1010px, 70vw) 1fr; min-height: 0; }
@@ -46,6 +47,7 @@
   <button id="call">Llamar</button>
   <button id="coord">Llamada maestra</button>
   <button id="mute" hidden>Silenciar micro</button>
+  <label title="Velocidad de lectura">🔊 <input id="rate" type="range" min="0.8" max="2.5" step="0.1"> <span id="rate-value"></span></label>
   <a href="/_taskdesk/master">Chat maestro</a>
   <span id="alert"></span>
   <span id="state"></span>
@@ -236,6 +238,7 @@ const call = {
       .replace(/https?:\/\/\S+/g, "enlace").replace(/[*_#>|~-]+/g, " ").replace(/\s+/g, " ").trim();
     const utterance = new SpeechSynthesisUtterance(plain);
     utterance.lang = "es-ES";
+    utterance.rate = Number($("rate").value);
     utterance.onerror = (event) => note(`La voz falló: ${event.error}`, "note");
     this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
     speechSynthesis.speak(utterance);
@@ -332,6 +335,12 @@ const dial = async (button, toMaster) => {
     b.textContent = on ? "Colgar" : label;
   }
 };
+$("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
+$("rate").oninput = () => {
+  localStorage.setItem("taskdesk-rate", $("rate").value);
+  $("rate-value").textContent = `${$("rate").value}×`;
+};
+$("rate").oninput();
 $("mute").onclick = () => {
   call.deaf = !call.deaf;
   $("mute").classList.toggle("on", call.deaf);
