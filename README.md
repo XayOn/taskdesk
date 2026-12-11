@@ -29,7 +29,8 @@ Needs `uv`, `git`, `tmux`, `nvim`, `node` (for the dashboard viewer).
 ## The desk
 
 ```
-ttyd -W -a -i 127.0.0.1 -p 7681 -t disableLeaveAlert=true -t disableReconnect=true tmux attach -t
+ttyd -p 7681 & sleep 1; curl -s --compressed localhost:7681/ | sed 's#</head>#<style>.xterm .xterm-viewport{overflow-y:hidden!important}</style></head>#' > ~/.local/share/taskdesk/ttyd-index.html; kill %1
+ttyd -W -a -i 127.0.0.1 -p 7681 -t disableLeaveAlert=true -t disableReconnect=true -I ~/.local/share/taskdesk/ttyd-index.html tmux attach -t
 uvx --from git+https://github.com/XayOn/taskdesk taskdesk desk
 ```
 
