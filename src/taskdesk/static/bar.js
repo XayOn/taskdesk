@@ -21,13 +21,42 @@
     textDecoration: "none", boxShadow: "0 2px 8px #0005",
   });
   document.body.appendChild(button);
-  let registered = new Set();
-  const refresh = () => fetch("/_taskdesk/sessions").then((r) => r.json())
-    .then((d) => { registered = new Set(d.sessions.map((s) => s.session_id)); });
+  let registered = new Set(), live = new Set();
+  const refresh = () => Promise.all([fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json())])
+    .then(([desk, runs]) => {
+      registered = new Set(desk.sessions.map((s) => s.session_id));
+      live = new Set(runs.items.filter((r) => r.status === "running").map((r) => r.sessionId));
+    });
+  const master = button.cloneNode();
+  master.textContent = "Sesión maestra";
+  master.href = "/_taskdesk/master";
+  Object.assign(master.style, { bottom: "56px", background: "#7c3aed" });
+  document.body.appendChild(master);
+  const phones = () => {
+    for (const card of document.querySelectorAll("#main-content div:not([data-taskdesk])")) {
+      const fiber = card[Object.keys(card).find((k) => k.startsWith("__reactFiber$"))];
+      const props = fiber?.return?.child === fiber ? fiber.return.memoizedProps : null;
+      const id = props?.agent?.session_id || props?.session?.id;
+      if (!live.has(id)) continue;
+      card.dataset.taskdesk = id;
+      card.style.position = "relative";
+      const phone = document.createElement("a");
+      phone.textContent = "📞";
+      phone.title = "Llamar a esta sesión";
+      phone.href = `/_taskdesk/desk.html?session=${id}&call=1`;
+      phone.onclick = (event) => event.stopPropagation();
+      Object.assign(phone.style, {
+        position: "absolute", left: "50%", bottom: "8px", transform: "translateX(-50%)", padding: "1px 7px", borderRadius: "999px",
+        background: "#2563eb", textDecoration: "none", fontSize: "12px", boxShadow: "0 1px 4px #0006" });
+      card.appendChild(phone);
+    }
+  };
   const follow = () => {
     const id = (location.pathname.match(/\/sessions\/([0-9a-f-]{36})/) || [])[1];
     button.href = id ? `/_taskdesk/desk.html?session=${id}` : "/_taskdesk/desk.html";
     button.style.opacity = id && registered.has(id) ? "1" : "0.75";
+    master.style.display = location.pathname.startsWith("/kanban") ? "" : "none";
+    if (location.pathname.startsWith("/kanban")) phones();
   };
   refresh().then(follow);
   setInterval(refresh, 10000);

@@ -9,7 +9,8 @@ from pathlib import Path
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 ROOT = Path(os.environ.get("TASKDESK_ROOT", Path.home() / "devel")).expanduser()
 REGISTRY = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "taskdesk/sessions"
-TEST_FILE = re.compile(r"(^|/)tests?/|(^|/)test_|_test\.|\.spec\.|\.test\.")
+MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
+TEST_FILE =re.compile(r"(^|/)tests?/|(^|/)test_|_test\.|\.spec\.|\.test\.")
 
 
 class TaskError(Exception):

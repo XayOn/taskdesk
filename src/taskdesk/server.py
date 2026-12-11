@@ -2,6 +2,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
+from taskdesk.agents import Agents
 from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
 from taskdesk.viewer import Viewer
@@ -58,6 +59,28 @@ def task_open(number: str, path: str, line: int | None = None, repo: str | None 
     workspace = tasks(repo).find(number)
     Editor(workspace).open(workspace.path / path, line)
     return f"opened {path}"
+
+
+@mcp.tool(description="Agent sessions the monitor's Run is driving now: run id, session id, cwd, status, task (repo#N).")
+def agent_list() -> list[dict]:
+    return Agents().list()
+
+
+@mcp.tool(description="Start a new agent session in `repo` (folder under the workspace root, see `repos`) with "
+                      "`prompt`, e.g. \"/task 5730\". Returns its run id.")
+def agent_start(prompt: str, repo: str) -> str:
+    return Agents().start(prompt, repo)
+
+
+@mcp.tool(description="Send `text` to the agent session with run id `run`, as if the user typed it.")
+def agent_say(run: str, text: str) -> str:
+    Agents().say(run, text)
+    return "sent"
+
+
+@mcp.tool(description="The last `last` things the agent session with run id `run` said, oldest first.")
+def agent_read(run: str, last: int = 3) -> list[str]:
+    return Agents().read(run, last)
 
 
 def main() -> None:

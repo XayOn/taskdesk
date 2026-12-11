@@ -8,13 +8,18 @@ import uvicorn
 import websockets
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from taskdesk.workspace import REGISTRY, ROOT
+from taskdesk.workspace import MONITOR, REGISTRY, ROOT
 
-MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
+MASTER = REGISTRY.parent / "master"
+MASTER_PROMPT = (
+    "Eres la sesión maestra de taskdesk. No programas, coordinas las demás sesiones con agent_list, agent_start, "
+    "agent_say y agent_read del MCP taskdesk; para empezar una tarea usa agent_start con el repo y el prompt «/task N». "
+    "Te llegarán mensajes «[aviso]» cuando otra sesión acabe un turno: cuéntamelo en una frase y dime si necesita algo "
+    "de mí. Ahora espera mi primera instrucción sin hacer nada.")
 TTYD = os.environ.get("TASKDESK_TTYD", "http://127.0.0.1:7681")
 WHISPER = os.environ.get("TASKDESK_STT", "http://127.0.0.1:2022")
 LANGUAGE = os.environ.get("TASKDESK_STT_LANGUAGE", "es")
@@ -37,6 +42,20 @@ async def transcribe(request: Request) -> JSONResponse:
                                files={"file": ("speech.webm", await audio.read(), audio.content_type)})
     answer.raise_for_status()
     return JSONResponse({"text": answer.json()["text"].strip()})
+
+
+async def master(_: Request) -> RedirectResponse:
+    known = MASTER.read_text() if MASTER.exists() else None
+    runs = (await client.get(f"{MONITOR}/api/run")).raise_for_status().json()["items"]
+    if not any(r.get("sessionId") == known and r["status"] in ("spawning", "running") for r in runs):
+        body = {"cwd": str(ROOT), "mode": "conversation", "permissionMode": "bypassPermissions"}
+        body |= {"resumeSessionId": known} if known else {"prompt": MASTER_PROMPT}
+        run = (await client.post(f"{MONITOR}/api/run", json=body)).raise_for_status().json()["id"]
+        while not known:
+            await asyncio.sleep(1)
+            known = (await client.get(f"{MONITOR}/api/run/{run}")).json().get("sessionId")
+        MASTER.write_text(known)
+    return RedirectResponse(f"/_taskdesk/desk.html?session={known}&master=1&call=1")
 
 
 async def monitor(request: Request) -> Response:
@@ -73,6 +92,7 @@ async def monitor_socket(socket: WebSocket) -> None:
 app = Starlette(routes=[
     Route("/_taskdesk/sessions", sessions),
     Route("/_taskdesk/stt", transcribe, methods=["POST"]),
+    Route("/_taskdesk/master", master),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),
