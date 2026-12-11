@@ -28,7 +28,7 @@ Needs `uv`, `git`, `tmux`, `nvim`, `node` (for the dashboard viewer).
 ## The desk
 
 ```
-ttyd -W -a -i 127.0.0.1 -p 7681 tmux attach -t
+ttyd -W -a -i 127.0.0.1 -p 7681 -t disableLeaveAlert=true tmux attach -t
 uvx --from git+https://github.com/XayOn/taskdesk taskdesk desk
 ```
 
