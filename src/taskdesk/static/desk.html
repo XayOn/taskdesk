@@ -52,7 +52,7 @@
   <button id="new" title="Nueva sesión">＋</button>
   <button id="resume" hidden>Reanudar en Run</button>
   <button id="changes" hidden>Cambios</button>
-  <button id="gestures" hidden title="Gestos con la mano: desliza a tu izquierda para el siguiente cambio, a tu derecha para el anterior">✋</button>
+  <button id="gestures" hidden title="Gestos con la mano: pulgar arriba, siguiente cambio; pulgar abajo, anterior">✋</button>
   <button id="call" title="Llamar">📞</button>
   <button id="coord" title="Llamada maestra">🧭</button>
   <button id="away" title="Fuera de casa: sin código ni ficheros, solo lo funcional">🚶</button>
@@ -354,26 +354,25 @@ const gestures = {
     }
     $("gestures").textContent = "⏳";
     const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
-    this.hands ||= await vision.HandLandmarker.createFromOptions(
+    this.hands ||= await vision.GestureRecognizer.createFromOptions(
       await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"),
-      { baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
+      { baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task" },
         runningMode: "VIDEO", numHands: 1 });
     this.video = Object.assign(document.createElement("video"), { muted: true, playsInline: true });
     this.video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
     await this.video.play();
     $("gestures").classList.add("on");
-    let trail = [], quietUntil = 0;
+    let held = "", since = 0, fired = false;
     const tick = () => {
       if (!this.video) return;
       const now = performance.now();
-      const wrist = this.hands.detectForVideo(this.video, now).landmarks[0]?.[0];
-      $("gestures").textContent = wrist ? "🖐️" : "✋";
-      trail = wrist ? [...trail.filter((p) => now - p.t < 500), { x: wrist.x, t: now }] : [];
-      const moved = trail.length > 3 ? trail.at(-1).x - trail[0].x : 0;
-      if (Math.abs(moved) > 0.2 && now > quietUntil) {
-        stepChange(moved > 0 ? 1 : -1);
-        trail = [];
-        quietUntil = now + 1000;
+      const result = this.hands.recognizeForVideo(this.video, now);
+      const pose = result.gestures[0]?.[0]?.categoryName || "";
+      $("gestures").textContent = { Thumb_Up: "👍", Thumb_Down: "👎" }[pose] || (result.landmarks.length ? "🖐️" : "✋");
+      if (pose !== held) [held, since, fired] = [pose, now, false];
+      if (!fired && now - since > 300 && (pose === "Thumb_Up" || pose === "Thumb_Down")) {
+        stepChange(pose === "Thumb_Up" ? 1 : -1);
+        fired = true;
       }
       requestAnimationFrame(tick);
     };
