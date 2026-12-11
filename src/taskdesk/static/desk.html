@@ -137,6 +137,10 @@ async function load() {
   document.querySelector("main").classList.toggle("solo", !current);
   $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
   $("graph").src = current?.ua_url || "about:blank";
+  $("terminal").onload = () => [1000, 3000].forEach((delay) => setTimeout(() => {
+    $("terminal").style.width = "calc(100% - 1px)";
+    requestAnimationFrame(() => { $("terminal").style.width = ""; });
+  }, delay));
   $("changes").hidden = !current;
   $("changes").onclick = async () => {
     const answer = await fetch(`/_taskdesk/changes/${id}`, { method: "POST" });
