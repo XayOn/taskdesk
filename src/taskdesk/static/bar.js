@@ -1,4 +1,11 @@
 (() => {
+  if (window !== window.top) {
+    const style = document.createElement("style");
+    style.textContent = "div:has(> #main-content) > :not(#main-content) { display: none !important; }" +
+      "#main-content { margin-left: 0 !important; width: 100% !important; } #main-content > div { padding: 0 !important; }";
+    document.head.appendChild(style);
+    return;
+  }
   const button = document.createElement("a");
   button.textContent = "Espacio de trabajo";
   Object.assign(button.style, {

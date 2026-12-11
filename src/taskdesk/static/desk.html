@@ -15,6 +15,11 @@
   #terminal { grid-area: 1 / 1; }
   #graph { grid-area: 1 / 2 / 3 / 3; border-left: 1px solid #262b36; }
   #chat { grid-area: 2 / 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; border-top: 1px solid #262b36; }
+  #run { display: none; }
+  #chat.embedded { grid-template-rows: 1fr auto; }
+  #chat.embedded #run { display: block; }
+  #chat.embedded form { display: none; }
+  #chat.embedded #log { max-height: 6em; border-top: 1px solid #262b36; }
   #log { overflow-y: auto; padding: 8px 12px; }
   #log p { margin: 4px 0; white-space: pre-wrap; }
   #log .user { color: #93c5fd; }
@@ -37,7 +42,7 @@
 </header>
 <main>
   <iframe id="terminal"></iframe>
-  <section id="chat"><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
+  <section id="chat"><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
   <iframe id="graph"></iframe>
 </main>
 <script>
@@ -109,12 +114,15 @@ async function load() {
     };
     return;
   }
-  const run = await fetch(`/api/run/${runId}?envelopes=1`).then((r) => r.json());
-  call.muted = true;
-  (run.envelopes || []).forEach(show);
-  call.muted = false;
+  embed(id);
   connect();
 }
+
+const embed = (session) => {
+  $("run").src = `/run?session=${session}`;
+  $("chat").classList.add("embedded");
+  $("log").innerHTML = "";
+};
 
 async function create(text) {
   const answer = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -126,7 +134,12 @@ async function create(text) {
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 1000));
     const { sessionId } = await fetch(`/api/run/${runId}`).then((r) => r.json());
-    if (sessionId) { history.replaceState(null, "", `?session=${sessionId}`); $("session").href = `/sessions/${sessionId}`; return; }
+    if (sessionId) {
+      history.replaceState(null, "", `?session=${sessionId}`);
+      $("session").href = `/sessions/${sessionId}`;
+      embed(sessionId);
+      return;
+    }
   }
 }
 
@@ -239,6 +252,8 @@ $("new").onclick = () => {
   runId = null;
   history.replaceState(null, "", location.pathname);
   $("log").innerHTML = "";
+  $("chat").classList.remove("embedded");
+  $("run").src = "about:blank";
   $("resume").hidden = true;
   $("terminal").src = $("graph").src = "about:blank";
   note(`Sesión nueva en ${root}: di o escribe lo primero (p. ej. «retoma la 5723 en stt»).`, "note");
