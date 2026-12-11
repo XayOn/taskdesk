@@ -104,6 +104,13 @@ async function load() {
   document.querySelector("main").classList.toggle("solo", !current);
   $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
   $("graph").src = current?.ua_url || "about:blank";
+  const watch = current && setInterval(async () => {
+    const { sessions: open } = await fetch("/_taskdesk/sessions").then((r) => r.json());
+    if (open.some((s) => s.session_id === id)) return;
+    clearInterval(watch);
+    $("terminal").src = $("graph").src = "about:blank";
+    document.querySelector("main").classList.add("solo");
+  }, 5000);
   $("session").href = `/sessions/${id}`;
   runId = runs.find((r) => r.sessionId === id)?.id;
   if (!runId) {
