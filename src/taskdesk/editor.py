@@ -15,8 +15,8 @@ class Editor:
 
     def ensure(self, *nvim_args: str) -> None:
         if subprocess.run(["tmux", "has-session", "-t", f"={self.workspace.tmux}"], capture_output=True, check=False).returncode:
-            subprocess.run(["tmux", "new-session", "-d", "-s", self.workspace.tmux, "-n", f"vim - {self.workspace.task}",
-                            "-c", str(self.workspace.path), "nvim", *nvim_args], check=True)
+            subprocess.run(["tmux", "new-session", "-d", "-e", "TASKDESK=1", "-s", self.workspace.tmux,
+                            "-n", f"vim - {self.workspace.task}", "-c", str(self.workspace.path), "nvim", *nvim_args], check=True)
 
     def close(self) -> None:
         subprocess.run(["tmux", "kill-session", "-t", f"={self.workspace.tmux}"], capture_output=True, check=False)
