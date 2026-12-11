@@ -4,7 +4,7 @@ dynamic = ["version"]
 description = "One worktree, tmux nvim and Understand Anything dashboard per task, for Claude Code agents"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["mcp>=1.10", "httpx", "starlette", "uvicorn", "websockets>=14"]
+dependencies = ["mcp>=1.10,<2", "httpx", "starlette", "uvicorn", "websockets>=14"]
 
 [project.scripts]
 taskdesk = "taskdesk.cli:main"
