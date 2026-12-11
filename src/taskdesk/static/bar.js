@@ -1,8 +1,15 @@
 (() => {
   if (window !== window.top) {
+    localStorage.setItem("provider-onboarding-shown-v2", "1");
     const style = document.createElement("style");
-    style.textContent = "div:has(> #main-content) > :not(#main-content) { display: none !important; }" +
-      "#main-content { margin-left: 0 !important; width: 100% !important; } #main-content > div { padding: 0 !important; }";
+    const card = "#main-content .rounded-xl.bg-surface-1";
+    style.textContent = `
+      div:has(> #main-content) > :not(#main-content), #main-content header,
+      ${card} > .border-b:first-child, ${card} > .border-t[class*="text-[11px]"] { display: none !important; }
+      #main-content { margin-left: 0 !important; width: 100% !important; min-height: 0 !important; }
+      #main-content > div { padding: 0 !important; }
+      #main-content [class*="h-[calc(100vh"] { height: 100vh !important; gap: 0 !important; }
+      ${card} { border: 0 !important; border-radius: 0 !important; }`;
     document.head.appendChild(style);
     return;
   }
