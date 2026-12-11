@@ -83,7 +83,8 @@ app = Starlette(routes=[
     Route("/_taskdesk/sessions", sessions),
     Route("/_taskdesk/stt", transcribe, methods=["POST"]),
     Route("/_taskdesk/tts", speak, methods=["POST"]),
-    Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name)),
+    Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
+                                                           headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),
     Route("/{path:path}", monitor, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]),
 ])
