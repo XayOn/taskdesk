@@ -5,44 +5,57 @@ from mcp.server.fastmcp import FastMCP
 from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
 from taskdesk.viewer import Viewer
+from taskdesk.workspace import ROOT
 
 mcp = FastMCP("taskdesk", instructions=(
     "Task workspaces: one git worktree per task number, with its own tmux session (nvim) and Understand Anything "
-    "dashboard. Use these tools instead of git worktree, tmux or shell scripts. An error means stop and read it."))
+    "dashboard. Use these tools instead of git worktree, tmux or shell scripts. An error means stop and read it. "
+    f"If this session's folder is not a git repo, call `repos` and pass `repo` (a folder name under {ROOT})."))
+
+REPO = "Folder name under the workspace root (see `repos`); omit to use this session's own repo."
+
+
+def tasks(repo: str | None) -> Tasks:
+    return Tasks(ROOT / repo if repo else Path.cwd())
+
+
+@mcp.tool(description=f"Git repos under {ROOT} that tasks can be started in.")
+def repos() -> list[str]:
+    return sorted(p.parent.name for p in ROOT.glob("*/.git"))
 
 
 @mcp.tool(description="Create (or reuse) the worktree of task `number` on `branch` (feat/<N>-slug or fix/<N>-slug) "
-                      "off origin/staging, open its nvim and dashboard. Returns worktree, branch, tmux, dashboard URL.")
-def task_start(number: str, branch: str) -> dict:
-    return Tasks(Path.cwd()).start(number, branch)
+                      f"off origin/staging, open its nvim and dashboard. Returns worktree, branch, tmux, dashboard URL. {REPO}")
+def task_start(number: str, branch: str, repo: str | None = None) -> dict:
+    return tasks(repo).start(number, branch)
 
 
 @mcp.tool(description="Reopen nvim and the dashboard of a started task and report base, commits, uncommitted files, "
-                      "changed files (no tests), files whose change note is missing or stale, nodes highlighted.")
-def task_resume(number: str) -> dict:
-    return Tasks(Path.cwd()).resume(number)
+                      f"changed files (no tests), files whose change note is missing or stale, nodes highlighted. {REPO}")
+def task_resume(number: str, repo: str | None = None) -> dict:
+    return tasks(repo).resume(number)
 
 
-@mcp.tool(description="Push the task branch to origin; fails if anything is left uncommitted or unpushed.")
-def task_push(number: str) -> dict:
-    return Tasks(Path.cwd()).push(number)
+@mcp.tool(description=f"Push the task branch to origin; fails if anything is left uncommitted or unpushed. {REPO}")
+def task_push(number: str, repo: str | None = None) -> dict:
+    return tasks(repo).push(number)
 
 
 @mcp.tool(description="Remove the task worktree, its nvim session and dashboard; the branch stays. Fails, removing "
-                      "nothing, if anything is uncommitted or not on origin/<branch>.")
-def task_done(number: str) -> dict:
-    return Tasks(Path.cwd()).done(number)
+                      f"nothing, if anything is uncommitted or not on origin/<branch>. {REPO}")
+def task_done(number: str, repo: str | None = None) -> dict:
+    return tasks(repo).done(number)
 
 
 @mcp.tool(description="Highlight places in the task dashboard and move to the first. Each item: path, path:function "
-                      "or node id. `related`: their direct callers. Returns found and missing items.")
-def task_highlight(number: str, targets: list[str], related: list[str] | None = None) -> dict:
-    return Viewer(Tasks(Path.cwd()).find(number)).highlight(targets, related or [])
+                      f"or node id. `related`: their direct callers. Returns found and missing items. {REPO}")
+def task_highlight(number: str, targets: list[str], related: list[str] | None = None, repo: str | None = None) -> dict:
+    return Viewer(tasks(repo).find(number)).highlight(targets, related or [])
 
 
-@mcp.tool(description="Open a file (relative to the task worktree) in the task's nvim, at `line` if given.")
-def task_open(number: str, path: str, line: int | None = None) -> str:
-    workspace = Tasks(Path.cwd()).find(number)
+@mcp.tool(description=f"Open a file (relative to the task worktree) in the task's nvim, at `line` if given. {REPO}")
+def task_open(number: str, path: str, line: int | None = None, repo: str | None = None) -> str:
+    workspace = tasks(repo).find(number)
     Editor(workspace).open(workspace.path / path, line)
     return f"opened {path}"
 

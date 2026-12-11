@@ -12,8 +12,11 @@ Three tools, no `gh`, no bare `git`, no shell scripts:
 - **git MCP** (`git`, every call with `repo_path=$WT`): `git_status`,
   `git_diff`, `git_add`, `git_commit`, `git_log`, `git_show`.
 - **taskdesk MCP**: `task_start`, `task_resume`, `task_push`, `task_done`,
-  `task_highlight`, `task_open`. Load them once with ToolSearch
-  `"+taskdesk task"`. An error means stop and read it.
+  `task_highlight`, `task_open`, `repos`. Load them once with ToolSearch
+  `"+taskdesk task"`. An error means stop and read it. Session not inside a
+  git repo (e.g. started in the workspace root)? Pick the repo from `repos`
+  (ask with AskUserQuestion if the user didn't name it) and pass `repo=` to
+  every task tool.
 
 Checks are the one command: `uv run --quiet --project ${CLAUDE_SKILL_DIR}/../.. taskdesk check <N>`,
 from the repo's main checkout, Bash with `run_in_background: true`. JSON out,

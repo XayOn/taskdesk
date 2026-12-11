@@ -29,6 +29,7 @@
 <header>
   <a href="/">← Monitor</a>
   <select id="pick"></select>
+  <button id="new">Nueva</button>
   <a id="session" target="_top">Sesión</a>
   <button id="resume" hidden>Reanudar en Run</button>
   <button id="call">Llamar</button>
@@ -42,7 +43,16 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let runId = null, socket = null;
+let runId = null, socket = null, root = null, fresh = false;
+
+const connect = () => {
+  socket ??= new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  socket.onmessage = (event) => {
+    const { type, data } = JSON.parse(event.data);
+    if (type === "run_stream" && data.id === runId) show(data.envelope);
+    if (type === "run_status" && data.id === runId) $("state").textContent = data.status;
+  };
+};
 
 const note = (text, kind = "") => {
   const p = document.createElement("p");
@@ -69,9 +79,10 @@ const show = (envelope) => {
 };
 
 async function load() {
-  const [{ sessions, ttyd }, { items: runs }, { sessions: recent }] = await Promise.all([
+  const [{ sessions, ttyd, root: workspaceRoot }, { items: runs }, { sessions: recent }] = await Promise.all([
     fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json()),
     fetch("/api/sessions?limit=30").then((r) => r.json())]);
+  root = workspaceRoot;
   const tasks = new Map(sessions.map((s) => [s.session_id, s]));
   const live = new Set(runs.map((r) => r.sessionId));
   const options = recent.map((s) => ({ id: s.id, label: [
@@ -80,7 +91,7 @@ async function load() {
   const id = params.get("session") || options[0]?.id;
   if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: id.slice(0, 8) });
   $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""}>${o.label}</option>`).join("");
-  if (!id) { document.querySelector("main").innerHTML = '<p class="empty">No hay agentes.</p>'; return; }
+  if (!id) { note("No hay sesiones: pulsa «Nueva».", "note"); return; }
   const current = tasks.get(id);
   $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
   $("graph").src = current?.ua_url || "about:blank";
@@ -102,20 +113,30 @@ async function load() {
   call.muted = true;
   (run.envelopes || []).forEach(show);
   call.muted = false;
-  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  socket.onmessage = (event) => {
-    const { type, data } = JSON.parse(event.data);
-    if (type === "run_stream" && data.id === runId) show(data.envelope);
-    if (type === "run_status" && data.id === runId) $("state").textContent = data.status;
-  };
+  connect();
+}
+
+async function create(text) {
+  const answer = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: text, cwd: root, mode: "conversation", permissionMode: "bypassPermissions" }) });
+  if (!answer.ok) { note(`No se pudo crear: ${(await answer.json()).error?.message}`, "note"); return; }
+  fresh = false;
+  runId = (await answer.json()).id;
+  connect();
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    const { sessionId } = await fetch(`/api/run/${runId}`).then((r) => r.json());
+    if (sessionId) { history.replaceState(null, "", `?session=${sessionId}`); $("session").href = `/sessions/${sessionId}`; return; }
+  }
 }
 
 const VOICE = "[llamada de voz: contesta hablado, una o dos frases, menos de 150 caracteres; sin listas, markdown, " +
   "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo] ";
 
 async function send(text, spoken = false) {
-  if (!runId || !text) return;
+  if (!text || !(runId || fresh)) return;
   note(spoken ? `🎙 ${text}` : text, "user");
+  if (fresh) { await create(spoken ? VOICE + text : text); return; }
   const answer = await fetch(`/api/run/${runId}/message`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text: spoken ? VOICE + text : text }) });
@@ -212,6 +233,16 @@ $("call").onclick = async () => {
   }
   $("call").classList.toggle("on", call.active);
   $("call").textContent = call.active ? "Colgar" : "Llamar";
+};
+$("new").onclick = () => {
+  fresh = true;
+  runId = null;
+  history.replaceState(null, "", location.pathname);
+  $("log").innerHTML = "";
+  $("resume").hidden = true;
+  $("terminal").src = $("graph").src = "about:blank";
+  note(`Sesión nueva en ${root}: di o escribe lo primero (p. ej. «retoma la 5723 en stt»).`, "note");
+  if (!call.active) $("call").click();
 };
 $("pick").onchange = () => { location.search = `?session=${$("pick").value}`; };
 document.querySelector("form").onsubmit = (e) => { e.preventDefault(); send($("say").value.trim()); $("say").value = ""; };

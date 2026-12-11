@@ -12,7 +12,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from taskdesk.workspace import REGISTRY
+from taskdesk.workspace import REGISTRY, ROOT
 
 MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
 TTYD = os.environ.get("TASKDESK_TTYD", "http://127.0.0.1:7681")
@@ -27,7 +27,7 @@ client = httpx.AsyncClient(timeout=120)
 
 async def sessions(_: Request) -> JSONResponse:
     entries = [json.loads(p.read_text()) for p in sorted(REGISTRY.glob("*.json"), key=lambda p: -p.stat().st_mtime)]
-    return JSONResponse({"sessions": entries, "ttyd": TTYD})
+    return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT)})
 
 
 async def transcribe(request: Request) -> JSONResponse:
