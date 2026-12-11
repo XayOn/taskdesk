@@ -62,9 +62,7 @@ async def step(request: Request) -> Response:
 def follow(request: Request) -> Response:
     file = Path(request.query_params["file"])
     workspace = Workspace.of(file.parent)
-    viewer = Viewer(workspace)
-    if info := viewer.info():
-        viewer.send(info, {"type": "move_to", "nodeId": f"file:{file.relative_to(workspace.path)}"})
+    Viewer(workspace).show_changes(moved_to=str(file.relative_to(workspace.path)))
     return Response(status_code=204)
 
 

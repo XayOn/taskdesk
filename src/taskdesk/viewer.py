@@ -82,7 +82,7 @@ class Viewer:
         if not info or not self.graph.exists():
             return 0
         hunks = self.workspace.hunks()
-        files = {h[0] for h in hunks}
+        files = {h[0] for h in hunks} | {moved_to}
         ids = [n["id"] for n in json.loads(self.graph.read_text())["nodes"] if n.get("filePath") in files and (
             n["type"] == "file" or any(p == n["filePath"] and s <= n.get("lineRange", [0, -1])[1] and e >= n.get("lineRange", [0, -1])[0]
                                        for p, s, e in hunks))]
