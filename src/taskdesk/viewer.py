@@ -43,7 +43,7 @@ class Viewer:
             self.workspace.viewer_info.unlink(missing_ok=True)
             opener = f"{Path(sys.executable).parent / 'taskdesk'} open \"$1\" \"$2\""
             log = (self.workspace.viewer_info.parent / f"ua-viewer-{self.workspace.path.name}.log").open("w")
-            subprocess.Popen(["node", str(VIEWER), str(self.workspace.path), "--port", "0", *owner()],
+            subprocess.Popen(["node", str(VIEWER), str(self.workspace.path), "--port", "0", "--no-open", *owner()],
                              env={**os.environ, "UA_EDITOR_CMD": opener}, stdout=log, stderr=log,
                              stdin=subprocess.DEVNULL, start_new_session=True)
             for _ in range(50):
