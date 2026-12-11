@@ -349,8 +349,10 @@ const gestures = {
       this.video.srcObject.getTracks().forEach((t) => t.stop());
       this.video = null;
       $("gestures").classList.remove("on");
+      $("gestures").textContent = "✋";
       return;
     }
+    $("gestures").textContent = "⏳";
     const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
     this.hands ||= await vision.HandLandmarker.createFromOptions(
       await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"),
@@ -365,9 +367,10 @@ const gestures = {
       if (!this.video) return;
       const now = performance.now();
       const wrist = this.hands.detectForVideo(this.video, now).landmarks[0]?.[0];
-      trail = wrist ? [...trail.filter((p) => now - p.t < 400), { x: wrist.x, t: now }] : [];
+      $("gestures").textContent = wrist ? "🖐️" : "✋";
+      trail = wrist ? [...trail.filter((p) => now - p.t < 500), { x: wrist.x, t: now }] : [];
       const moved = trail.length > 3 ? trail.at(-1).x - trail[0].x : 0;
-      if (Math.abs(moved) > 0.3 && now > quietUntil) {
+      if (Math.abs(moved) > 0.2 && now > quietUntil) {
         stepChange(moved > 0 ? 1 : -1);
         trail = [];
         quietUntil = now + 1000;
