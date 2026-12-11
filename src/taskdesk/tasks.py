@@ -5,7 +5,7 @@ from pathlib import Path
 
 from taskdesk.editor import Editor
 from taskdesk.viewer import Viewer
-from taskdesk.workspace import TaskError, Workspace, base_ref, git
+from taskdesk.workspace import RUNTIME, TaskError, Workspace, base_ref, git
 
 CHECKS = (["uv", "run", "ruff", "check", "."], ["uv", "run", "mypy"], ["uv", "run", "pytest", "-q"])
 
@@ -28,6 +28,10 @@ class Tasks:
         raise TaskError(f"no worktree for task {number}")
 
     def open_views(self, workspace: Workspace) -> dict:
+        if (workspace.path / "uv.lock").exists() and not (workspace.path / ".venv").exists():
+            log = (RUNTIME / f"uv-sync-{workspace.repo}-{workspace.task}.log").open("w")
+            subprocess.Popen(["uv", "sync", "--all-packages", "--all-extras"], cwd=workspace.path, stdout=log, stderr=log,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
         Editor(workspace).ensure()
         try:
             ua_url, ua_error = Viewer(workspace).open(), None
