@@ -52,7 +52,7 @@
   <button id="new" title="Nueva sesión">＋</button>
   <button id="resume" hidden>Reanudar en Run</button>
   <button id="changes" hidden>Cambios</button>
-  <button id="gestures" hidden title="Gestos con la mano: pulgar arriba, siguiente cambio; pulgar abajo, anterior">✋</button>
+  <button id="gestures" hidden title="Gestos con la mano: señala con el índice a tu derecha para el siguiente cambio, a tu izquierda para el anterior">✋</button>
   <button id="call" title="Llamar">📞</button>
   <button id="coord" title="Llamada maestra">🧭</button>
   <button id="away" title="Fuera de casa: sin código ni ficheros, solo lo funcional">🚶</button>
@@ -367,11 +367,15 @@ const gestures = {
       if (!this.video) return;
       const now = performance.now();
       const result = this.hands.recognizeForVideo(this.video, now);
-      const pose = result.gestures[0]?.[0]?.categoryName || "";
-      $("gestures").textContent = { Thumb_Up: "👍", Thumb_Down: "👎" }[pose] || (result.landmarks.length ? "🖐️" : "✋");
+      const hand = result.landmarks[0];
+      const far = (a, b) => Math.hypot(hand[a].x - hand[b].x, hand[a].y - hand[b].y);
+      const dx = hand ? hand[8].x - hand[5].x : 0;
+      const pointing = hand && Math.abs(dx) > 2 * Math.abs(hand[8].y - hand[5].y) && far(12, 9) < far(8, 5) * 0.6;
+      const pose = pointing ? (dx < 0 ? "next" : "previous") : "";
+      $("gestures").textContent = { next: "👉", previous: "👈" }[pose] || (hand ? "🖐️" : "✋");
       if (pose !== held) [held, since, fired] = [pose, now, false];
-      if (!fired && now - since > 300 && (pose === "Thumb_Up" || pose === "Thumb_Down")) {
-        stepChange(pose === "Thumb_Up" ? 1 : -1);
+      if (!fired && now - since > 300 && pose) {
+        stepChange(pose === "next" ? 1 : -1);
         fired = true;
       }
       requestAnimationFrame(tick);
