@@ -130,9 +130,9 @@ async function load() {
   $("resume").hidden = true;
   $("alert").textContent = "";
   $("chat").classList.remove("embedded");
-  const recent = all.filter((s) => s.id !== masterId);
   const tasks = new Map(sessions.map((s) => [s.session_id, s]));
   const live = new Set(runs.map((r) => r.sessionId));
+  const recent = all.filter((s) => s.id !== masterId && (s.prompt_preview || live.has(s.id) || tasks.has(s.id)));
   const options = recent.map((s) => ({ id: s.id, label: [
     tasks.has(s.id) ? `${tasks.get(s.id).repo} #${tasks.get(s.id).task}` : s.cwd.split("/").pop(),
     (s.name || "").slice(0, 40), live.has(s.id) ? "● Run" : s.status].filter(Boolean).join(" · ") }));
