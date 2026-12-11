@@ -43,6 +43,7 @@
   <a id="session" target="_top">Sesión</a>
   <button id="resume" hidden>Reanudar en Run</button>
   <button id="call">Llamar</button>
+  <button id="coord">Llamada maestra</button>
   <span id="alert"></span>
   <span id="state"></span>
 </header>
@@ -54,15 +55,16 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let runId = null, socket = null, root = null, fresh = false, labels = new Map();
+let runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null;
+const boss = () => coordinating || (params.get("master") ? runId : null);
 
 const connect = () => {
   socket ??= new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   socket.onmessage = (event) => {
     const { type, data } = JSON.parse(event.data);
-    if (type === "run_stream" && data.id === runId) show(data.envelope);
+    if (type === "run_stream" && data.id === (coordinating || runId)) show(data.envelope);
     if (type === "run_status" && data.id === runId) $("state").textContent = data.status;
-    if (params.get("master") && type === "run_stream" && data.id !== runId && data.envelope.type === "result") {
+    if (boss() && type === "run_stream" && data.id !== boss() && data.envelope.type === "result") {
       notify(data.id, data.envelope.result || "");
     }
   };
@@ -72,7 +74,13 @@ const notify = async (run, result) => {
   const { items } = await fetch("/api/run").then((r) => r.json());
   const session = items.find((r) => r.id === run)?.sessionId;
   const text = `[aviso] ${labels.get(session) || session || run} (run ${run}) ha acabado su turno: ${result.slice(0, 500)}`;
-  await deliver(call.active ? VOICE + text : text);
+  await deliver(call.active ? VOICE + text : text, boss());
+};
+
+const master = async () => {
+  const session = new URL((await fetch("/_taskdesk/master")).url).searchParams.get("session");
+  const { items } = await fetch("/api/run").then((r) => r.json());
+  return items.find((r) => r.sessionId === session && r.status === "running").id;
 };
 
 const note = (text, kind = "") => {
@@ -101,10 +109,11 @@ const show = (envelope) => {
 };
 
 async function load() {
-  const [{ sessions, ttyd, root: workspaceRoot }, { items: runs }, { sessions: recent }] = await Promise.all([
+  const [{ sessions, ttyd, root: workspaceRoot, master: masterId }, { items: runs }, { sessions: all }] = await Promise.all([
     fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json()),
     fetch("/api/sessions?limit=30").then((r) => r.json())]);
   root = workspaceRoot;
+  const recent = all.filter((s) => s.id !== masterId);
   const tasks = new Map(sessions.map((s) => [s.session_id, s]));
   const live = new Set(runs.map((r) => r.sessionId));
   const options = recent.map((s) => ({ id: s.id, label: [
@@ -112,9 +121,12 @@ async function load() {
     (s.name || "").slice(0, 40), live.has(s.id) ? "● Run" : s.status].filter(Boolean).join(" · ") }));
   labels = new Map(options.map((o) => [o.id, o.label]));
   const id = params.get("session") || options[0]?.id;
-  if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: id.slice(0, 8) });
+  if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: id === masterId ? "Chat de coordinación" : id.slice(0, 8) });
+  if (id !== masterId) options.unshift({ id: "chat", label: "Chat de coordinación" });
+  options.unshift({ id: "call", label: "Llamada a coordinación" });
   $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""}>${o.label}</option>`).join("");
   if (!id) { note("No hay sesiones: pulsa «Nueva».", "note"); return; }
+  $("pick").dataset.shown = id;
   const current = tasks.get(id);
   document.querySelector("main").classList.toggle("solo", !current);
   $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
@@ -174,14 +186,15 @@ const VOICE = "[llamada de voz: contesta hablado, una o dos frases, menos de 150
   "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo] ";
 
 async function send(text, spoken = false) {
-  if (!text || !(runId || fresh)) return;
+  const target = (spoken && coordinating) || runId;
+  if (!text || !(target || fresh)) return;
   note(spoken ? `🎙 ${text}` : text, "user");
-  if (fresh) { await create(spoken ? VOICE + text : text); return; }
-  await deliver(spoken ? VOICE + text : text);
+  if (fresh && !(spoken && coordinating)) { await create(spoken ? VOICE + text : text); return; }
+  await deliver(spoken ? VOICE + text : text, target);
 }
 
-async function deliver(text) {
-  const doc = $("chat").classList.contains("embedded") ? $("run").contentDocument : null;
+async function deliver(text, target) {
+  const doc = target === runId && $("chat").classList.contains("embedded") ? $("run").contentDocument : null;
   const box = doc?.querySelector("textarea");
   if (box) {
     Object.getOwnPropertyDescriptor($("run").contentWindow.HTMLTextAreaElement.prototype, "value").set.call(box, text);
@@ -190,7 +203,7 @@ async function deliver(text) {
     const button = [...doc.querySelectorAll("button")].find((b) => /Enviar|Send/.test(b.textContent));
     if (button && !button.disabled) { button.click(); return; }
   }
-  const answer = await fetch(`/api/run/${runId}/message`, {
+  const answer = await fetch(`/api/run/${target}/message`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
   if (!answer.ok) note(`No se pudo enviar: ${(await answer.json()).error?.message}`, "note");
 }
@@ -280,15 +293,21 @@ const call = {
   },
 };
 
-$("call").onclick = async () => {
+const dial = async (button, toMaster) => {
   try {
-    if (call.active) call.stop(); else await call.start();
+    if (call.active) { call.stop(); coordinating = null; }
+    else { coordinating = toMaster ? await master() : null; connect(); await call.start(); }
   } catch (error) {
     note(`No arranca la llamada: ${error.name}: ${error.message}`, "note");
   }
-  $("call").classList.toggle("on", call.active);
-  $("call").textContent = call.active ? "Colgar" : "Llamar";
+  for (const [b, label] of [[$("call"), "Llamar"], [$("coord"), "Llamada maestra"]]) {
+    const on = call.active && b === button;
+    b.classList.toggle("on", on);
+    b.textContent = on ? "Colgar" : label;
+  }
 };
+$("call").onclick = () => dial($("call"), false);
+$("coord").onclick = () => dial($("coord"), true);
 $("new").onclick = () => {
   fresh = true;
   runId = null;
@@ -302,7 +321,11 @@ $("new").onclick = () => {
   note(`Sesión nueva en ${root}: di o escribe lo primero (p. ej. «retoma la 5723 en stt»).`, "note");
   if (!call.active) $("call").click();
 };
-$("pick").onchange = () => { location.search = `?session=${$("pick").value}`; };
+$("pick").onchange = () => {
+  const choice = $("pick").value;
+  if (choice === "call") { $("pick").value = $("pick").dataset.shown; if (!call.active) $("coord").click(); return; }
+  location.href = choice === "chat" ? "/_taskdesk/master" : `?session=${choice}`;
+};
 document.querySelector("form").onsubmit = (e) => { e.preventDefault(); send($("say").value.trim()); $("say").value = ""; };
 if (params.get("call")) {
   const start = document.createElement("button");

@@ -28,8 +28,8 @@
       live = new Set(runs.items.filter((r) => r.status === "running").map((r) => r.sessionId));
     });
   const master = button.cloneNode();
-  master.textContent = "Sesión maestra";
-  master.href = "/_taskdesk/master";
+  master.textContent = "Llamada maestra";
+  master.href = "/_taskdesk/master?call=1";
   Object.assign(master.style, { bottom: "56px", background: "#7c3aed" });
   document.body.appendChild(master);
   const phones = () => {

@@ -32,7 +32,8 @@ client = httpx.AsyncClient(timeout=120)
 
 async def sessions(_: Request) -> JSONResponse:
     entries = [json.loads(p.read_text()) for p in sorted(REGISTRY.glob("*.json"), key=lambda p: -p.stat().st_mtime)]
-    return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT)})
+    return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT),
+                         "master": MASTER.read_text() if MASTER.exists() else None})
 
 
 async def transcribe(request: Request) -> JSONResponse:
@@ -44,7 +45,7 @@ async def transcribe(request: Request) -> JSONResponse:
     return JSONResponse({"text": answer.json()["text"].strip()})
 
 
-async def master(_: Request) -> RedirectResponse:
+async def master(request: Request) -> RedirectResponse:
     known = MASTER.read_text() if MASTER.exists() else None
     runs = (await client.get(f"{MONITOR}/api/run")).raise_for_status().json()["items"]
     if not any(r.get("sessionId") == known and r["status"] in ("spawning", "running") for r in runs):
@@ -55,7 +56,8 @@ async def master(_: Request) -> RedirectResponse:
             await asyncio.sleep(1)
             known = (await client.get(f"{MONITOR}/api/run/{run}")).json().get("sessionId")
         MASTER.write_text(known)
-    return RedirectResponse(f"/_taskdesk/desk.html?session={known}&master=1&call=1")
+    call = "&call=1" if "call" in request.query_params else ""
+    return RedirectResponse(f"/_taskdesk/desk.html?session={known}&master=1{call}")
 
 
 async def monitor(request: Request) -> Response:
