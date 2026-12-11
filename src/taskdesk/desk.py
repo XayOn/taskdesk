@@ -14,6 +14,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
+from taskdesk.viewer import Viewer
 from taskdesk.workspace import FOCUS, MONITOR, REGISTRY, ROOT, Workspace
 
 MASTER = REGISTRY.parent / "master"
@@ -55,6 +56,15 @@ async def changes(request: Request) -> JSONResponse:
 async def step(request: Request) -> Response:
     entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
     Editor(Workspace.of(Path(entry["worktree"]))).step(int(request.path_params["direction"]))
+    return Response(status_code=204)
+
+
+def follow(request: Request) -> Response:
+    file = Path(request.query_params["file"])
+    workspace = Workspace.of(file.parent)
+    viewer = Viewer(workspace)
+    if info := viewer.info():
+        viewer.send(info, {"type": "move_to", "nodeId": f"file:{file.relative_to(workspace.path)}"})
     return Response(status_code=204)
 
 
@@ -119,6 +129,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/master", master),
     Route("/_taskdesk/focus", focus),
     Route("/_taskdesk/usage", usage),
+    Route("/_taskdesk/follow", follow),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
