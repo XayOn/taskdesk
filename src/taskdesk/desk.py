@@ -1,0 +1,93 @@
+import asyncio
+import json
+import os
+from pathlib import Path
+
+import httpx
+import uvicorn
+import websockets
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.routing import Route, WebSocketRoute
+from starlette.websockets import WebSocket, WebSocketDisconnect
+
+from taskdesk.workspace import REGISTRY
+
+MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
+TTYD = os.environ.get("TASKDESK_TTYD", "http://127.0.0.1:7681")
+WHISPER = os.environ.get("TASKDESK_STT", "http://127.0.0.1:2022")
+KOKORO = os.environ.get("TASKDESK_TTS", "http://127.0.0.1:8880")
+VOICE = os.environ.get("TASKDESK_TTS_VOICE", "ef_dora")
+STATIC = Path(__file__).parent / "static"
+BAR = b'<script src="/_taskdesk/bar.js"></script></body>'
+HOP = {"host", "content-length", "transfer-encoding", "connection", "accept-encoding", "content-encoding"}
+
+client = httpx.AsyncClient(timeout=120)
+
+
+async def sessions(_: Request) -> JSONResponse:
+    entries = [json.loads(p.read_text()) for p in sorted(REGISTRY.glob("*.json"), key=lambda p: -p.stat().st_mtime)]
+    return JSONResponse({"sessions": entries, "ttyd": TTYD})
+
+
+async def transcribe(request: Request) -> JSONResponse:
+    form = await request.form()
+    audio = form["audio"]
+    answer = await client.post(f"{WHISPER}/v1/audio/transcriptions", data={"model": "whisper-1"},
+                               files={"file": ("speech.webm", await audio.read(), audio.content_type)})
+    answer.raise_for_status()
+    return JSONResponse({"text": answer.json()["text"].strip()})
+
+
+async def speak(request: Request) -> Response:
+    text = (await request.json())["text"]
+    answer = await client.post(f"{KOKORO}/v1/audio/speech",
+                               json={"model": "kokoro", "input": text, "voice": VOICE, "response_format": "mp3"})
+    answer.raise_for_status()
+    return Response(answer.content, media_type="audio/mpeg")
+
+
+async def monitor(request: Request) -> Response:
+    answer = await client.request(
+        request.method, f"{MONITOR}{request.url.path}", params=request.query_params, content=await request.body(),
+        headers={k: v for k, v in request.headers.items() if k not in HOP})
+    body = answer.content
+    if answer.headers.get("content-type", "").startswith("text/html"):
+        body = body.replace(b"</body>", BAR, 1)
+    return Response(body, answer.status_code, {k: v for k, v in answer.headers.items() if k not in HOP})
+
+
+async def monitor_socket(socket: WebSocket) -> None:
+    await socket.accept()
+    async with websockets.connect(f"{MONITOR.replace('http', 'ws', 1)}/ws",
+                                  additional_headers={"Origin": MONITOR}) as upstream:
+        async def down() -> None:
+            async for message in upstream:
+                await socket.send_text(message if isinstance(message, str) else message.decode())
+
+        async def up() -> None:
+            while True:
+                await upstream.send(await socket.receive_text())
+
+        tasks = [asyncio.create_task(down()), asyncio.create_task(up())]
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        except WebSocketDisconnect:
+            pass
+        for task in tasks:
+            task.cancel()
+
+
+app = Starlette(routes=[
+    Route("/_taskdesk/sessions", sessions),
+    Route("/_taskdesk/stt", transcribe, methods=["POST"]),
+    Route("/_taskdesk/tts", speak, methods=["POST"]),
+    Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name)),
+    WebSocketRoute("/ws", monitor_socket),
+    Route("/{path:path}", monitor, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]),
+])
+
+
+def serve() -> None:
+    uvicorn.run(app, host=os.environ.get("TASKDESK_HOST", "127.0.0.1"), port=int(os.environ.get("TASKDESK_PORT", "4830")))

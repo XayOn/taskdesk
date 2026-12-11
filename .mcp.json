@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "taskdesk": {
+      "command": "uv",
+      "args": ["run", "--quiet", "--project", "${CLAUDE_PLUGIN_ROOT}", "taskdesk-mcp"]
+    }
+  }
+}

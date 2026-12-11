@@ -1,0 +1,24 @@
+[project]
+name = "taskdesk"
+dynamic = ["version"]
+description = "One worktree, tmux nvim and Understand Anything dashboard per task, for Claude Code agents"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["mcp>=1.10", "httpx", "starlette", "uvicorn", "websockets>=14"]
+
+[project.scripts]
+taskdesk = "taskdesk.cli:main"
+taskdesk-mcp = "taskdesk.server:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/taskdesk/__init__.py"
+
+[tool.ruff]
+line-length = 130

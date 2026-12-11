@@ -1,0 +1,11 @@
+{
+  "name": "taskdesk",
+  "owner": { "name": "XayOn" },
+  "plugins": [
+    {
+      "name": "taskdesk",
+      "source": "./",
+      "description": "One worktree, tmux nvim and Understand Anything dashboard per task, for Claude Code agents"
+    }
+  ]
+}

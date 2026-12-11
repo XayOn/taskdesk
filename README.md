@@ -1,0 +1,48 @@
+# taskdesk
+
+A Claude Code plugin for working on tasks with agents:
+
+- **`/task <N>`**: the skill. One git worktree per task, its own tmux session
+  `<repo>-<N>` with nvim, its own [Understand Anything](https://github.com/Lum1104/Understand-Anything)
+  dashboard, subagent rounds (implement, ponytail review, checks), PR, cleanup.
+- **MCP tools** the skill uses: `task_start`, `task_resume`, `task_push`,
+  `task_done`, `task_highlight`, `task_open`.
+- **Hooks**: every edited file opens in the task's nvim and in its dashboard,
+  with a nudge to write its change note; reading code through Bash
+  (`cat`/`sed`/`grep` on sources) is denied in favour of the code tools.
+- **The desk**: a proxy in front of
+  [Claude Code Agent Monitor](https://github.com/hoangsonww/Claude-Code-Agent-Monitor)
+  that adds, for each agent, one page with its terminal (tmux through
+  [ttyd](https://github.com/tsl0922/ttyd)), its chat and its graph, plus a
+  hands-free voice call (Whisper and Kokoro, any OpenAI-compatible server).
+
+## Install
+
+```
+/plugin marketplace add XayOn/taskdesk
+/plugin install taskdesk@taskdesk
+```
+
+Needs `uv`, `git`, `tmux`, `nvim`, `node` (for the dashboard viewer).
+
+## The desk
+
+```
+ttyd -W -a -i 127.0.0.1 -p 7681 tmux attach -t
+uvx --from git+https://github.com/XayOn/taskdesk taskdesk desk
+```
+
+Open http://127.0.0.1:4830: the monitor, with a "Espacio de trabajo" button.
+
+| Variable | Default |
+|---|---|
+| `TASKDESK_MONITOR` | `http://127.0.0.1:4820` |
+| `TASKDESK_TTYD` | `http://127.0.0.1:7681` |
+| `TASKDESK_STT` / `TASKDESK_TTS` | `http://127.0.0.1:2022` / `http://127.0.0.1:8880` |
+| `TASKDESK_TTS_VOICE` | `ef_dora` |
+| `TASKDESK_HOST` / `TASKDESK_PORT` | `127.0.0.1` / `4830` |
+| `TASKDESK_UA_VIEWER` | `~/devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs` |
+
+Each session that starts or resumes a task writes
+`~/.local/state/taskdesk/sessions/<session id>.json` (worktree, tmux session,
+nvim socket, dashboard URL); the desk reads only that.
