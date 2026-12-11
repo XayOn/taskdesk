@@ -104,8 +104,9 @@ async function load() {
   runId = runs.find((r) => r.sessionId === id)?.id;
   if (!runId) {
     const { session } = await fetch(`/api/sessions/${id}`).then((r) => r.json());
-    if (session.status === "active") { note("Sesión viva fuera de Run (terminal): aquí solo se mira.", "note"); return; }
-    note("Esta sesión está parada.", "note");
+    note(session.status === "active"
+      ? "Run no conduce esta sesión. El monitor la ve activa: si sigue abierta en una terminal, ciérrala allí antes de reanudar."
+      : "Run no conduce esta sesión.", "note");
     $("resume").hidden = false;
     $("resume").onclick = async () => {
       const answer = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
