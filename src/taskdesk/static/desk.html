@@ -55,6 +55,7 @@
   <button id="gestures" hidden title="Gestos con la mano: desliza a tu izquierda para el siguiente cambio, a tu derecha para el anterior">✋</button>
   <button id="call" title="Llamar">📞</button>
   <button id="coord" title="Llamada maestra">🧭</button>
+  <button id="away" title="Fuera de casa: sin código ni ficheros, solo lo funcional">🚶</button>
   <button id="mute" hidden title="Silenciar micro">🎙️</button>
   <label title="Velocidad de lectura">🔊 <input id="rate" type="range" min="0.8" max="2.5" step="0.1"> <span id="rate-value"></span></label>
   <a href="/_taskdesk/master" title="Chat maestro">💬</a>
@@ -90,7 +91,7 @@ const notify = async (run, result) => {
   const { items } = await fetch("/api/run").then((r) => r.json());
   const session = items.find((r) => r.id === run)?.sessionId;
   const text = `[aviso] ${labels.get(session) || session || run} (run ${run}) ha acabado su turno: ${result.slice(0, 500)}`;
-  await deliver(call.active ? VOICE + text : text, boss());
+  await deliver(($("away").classList.contains("on") ? AWAY : "") + (call.active ? VOICE : "") + text, boss());
 };
 
 const master = async () => {
@@ -110,7 +111,7 @@ const note = (text, kind = "") => {
 
 const texts = (envelope) => {
   const content = envelope.message?.content;
-  if (typeof content === "string") return [{ kind: envelope.type, text: content.replace(VOICE, "🎙 ") }];
+  if (typeof content === "string") return [{ kind: envelope.type, text: content.replace(AWAY, "🚶 ").replace(VOICE, "🎙 ") }];
   return (content || []).flatMap((block) =>
     block.type === "text" ? [{ kind: envelope.type, text: block.text }]
     : block.type === "tool_use" ? [{ kind: "tool", text: `· ${block.name}` }] : []);
@@ -214,13 +215,16 @@ async function create(text) {
 const VOICE = "[llamada de voz: contesta hablado, una o dos frases, menos de 150 caracteres; sin listas, markdown, " +
   "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo] ";
 
+const AWAY = "[no tengo el PC delante: no me cuentes cambios de código ni menciones ficheros; resume solo lo funcional y nombra funciones muy de pasada] ";
+
 async function send(text, spoken = false, where = null) {
   const target = (spoken && coordinating) || runId;
   if (!text || !(target || fresh)) return;
   note(spoken ? `🎙 ${text}` : text, "user");
   if (where) text = `${text}\n[«esto» es lo que tengo bajo el cursor en el editor, ${where.at}:\n${where.code}]`;
-  if (fresh && !(spoken && coordinating)) { await create(spoken ? VOICE + text : text); return; }
-  await deliver(spoken ? VOICE + text : text, target);
+  text = ($("away").classList.contains("on") ? AWAY : "") + (spoken ? VOICE : "") + text;
+  if (fresh && !(spoken && coordinating)) { await create(text); return; }
+  await deliver(text, target);
 }
 
 async function deliver(text, target) {
@@ -398,6 +402,8 @@ $("only-active").onchange = () => {
   localStorage.setItem("taskdesk-only-active", $("only-active").checked ? "1" : "0");
   for (const o of $("pick").querySelectorAll("[data-idle]")) o.hidden = $("only-active").checked && !o.selected;
 };
+$("away").classList.toggle("on", localStorage.getItem("taskdesk-away") === "1");
+$("away").onclick = () => localStorage.setItem("taskdesk-away", $("away").classList.toggle("on") ? "1" : "0");
 $("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
 $("rate").oninput = () => {
   localStorage.setItem("taskdesk-rate", $("rate").value);
