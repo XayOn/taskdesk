@@ -48,6 +48,7 @@
 <header>
   <a href="/">← Monitor</a>
   <select id="pick"></select>
+  <label title="Solo sesiones activas"><input id="only-active" type="checkbox"> activas</label>
   <button id="new" title="Nueva sesión">＋</button>
   <button id="resume" hidden>Reanudar en Run</button>
   <button id="changes" hidden>Cambios</button>
@@ -133,7 +134,7 @@ async function load() {
   const tasks = new Map(sessions.map((s) => [s.session_id, s]));
   const live = new Set(runs.map((r) => r.sessionId));
   const recent = all.filter((s) => s.id !== masterId && (s.prompt_preview || live.has(s.id) || tasks.has(s.id)));
-  const options = recent.map((s) => ({ id: s.id, label: [
+  const options = recent.map((s) => ({ id: s.id, active: live.has(s.id) || s.status === "active", label: [
     tasks.has(s.id) ? `${tasks.get(s.id).repo} #${tasks.get(s.id).task}` : s.cwd.split("/").pop(),
     (s.name || "").slice(0, 40), live.has(s.id) ? "● Run" : s.status].filter(Boolean).join(" · ") }));
   labels = new Map(options.map((o) => [o.id, o.label]));
@@ -141,7 +142,8 @@ async function load() {
   if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: id === masterId ? "Chat maestro" : id.slice(0, 8) });
   if (id !== masterId) options.unshift({ id: "chat", label: "Chat maestro" });
   options.unshift({ id: "call", label: "Llamada maestra" });
-  $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""}>${o.label}</option>`).join("");
+  $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""} ${o.active === false ? "data-idle" : ""}>${o.label}</option>`).join("");
+  $("only-active").onchange();
   if (!id) { note("No hay sesiones: pulsa ＋.", "note"); return; }
   $("pick").dataset.shown = id;
   const current = tasks.get(id);
@@ -349,6 +351,11 @@ const dial = async (button, toMaster) => {
     b.textContent = on ? "📵" : label;
     b.title = on ? "Colgar" : b === $("call") ? "Llamar" : "Llamada maestra";
   }
+};
+$("only-active").checked = localStorage.getItem("taskdesk-only-active") === "1";
+$("only-active").onchange = () => {
+  localStorage.setItem("taskdesk-only-active", $("only-active").checked ? "1" : "0");
+  for (const o of $("pick").querySelectorAll("[data-idle]")) o.hidden = $("only-active").checked && !o.selected;
 };
 $("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
 $("rate").oninput = () => {
