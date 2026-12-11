@@ -261,6 +261,10 @@ const call = {
     utterance.rate = Number($("rate").value);
     utterance.onerror = (event) => note(`La voz falló: ${event.error}`, "note");
     this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
+    let started = false;
+    utterance.onstart = () => { started = true; };
+    setTimeout(() => started || note(`La voz no arranca (${speechSynthesis.getVoices().length} voces): cierra Chrome del todo y vuelve a abrirlo`, "note"), 3000);
+    speechSynthesis.resume();
     speechSynthesis.speak(utterance);
   },
 
