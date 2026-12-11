@@ -14,7 +14,8 @@ A Claude Code plugin for working on tasks with agents:
   [Claude Code Agent Monitor](https://github.com/hoangsonww/Claude-Code-Agent-Monitor)
   that adds, for each agent, one page with its terminal (tmux through
   [ttyd](https://github.com/tsl0922/ttyd)), its chat and its graph, plus a
-  hands-free voice call (Whisper and Kokoro, any OpenAI-compatible server).
+  hands-free voice call (any OpenAI-compatible Whisper in, the browser's own
+  speech synthesis out).
 
 ## Install
 
@@ -38,8 +39,7 @@ Open http://127.0.0.1:4830: the monitor, with a "Espacio de trabajo" button.
 |---|---|
 | `TASKDESK_MONITOR` | `http://127.0.0.1:4820` |
 | `TASKDESK_TTYD` | `http://127.0.0.1:7681` |
-| `TASKDESK_STT` / `TASKDESK_TTS` | `http://127.0.0.1:2022` / `http://127.0.0.1:8880` |
-| `TASKDESK_TTS_VOICE` | `ef_dora` |
+| `TASKDESK_STT` (OpenAI-compatible Whisper) | `http://127.0.0.1:2022` |
 | `TASKDESK_HOST` / `TASKDESK_PORT` | `127.0.0.1` / `4830` |
 | `TASKDESK_UA_VIEWER` | `~/devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs` |
 

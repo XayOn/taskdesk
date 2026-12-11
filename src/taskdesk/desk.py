@@ -17,8 +17,6 @@ from taskdesk.workspace import REGISTRY
 MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
 TTYD = os.environ.get("TASKDESK_TTYD", "http://127.0.0.1:7681")
 WHISPER = os.environ.get("TASKDESK_STT", "http://127.0.0.1:2022")
-KOKORO = os.environ.get("TASKDESK_TTS", "http://127.0.0.1:8880")
-VOICE = os.environ.get("TASKDESK_TTS_VOICE", "ef_dora")
 STATIC = Path(__file__).parent / "static"
 BAR = b'<script src="/_taskdesk/bar.js"></script></body>'
 HOP = {"host", "content-length", "transfer-encoding", "connection", "accept-encoding", "content-encoding"}
@@ -38,14 +36,6 @@ async def transcribe(request: Request) -> JSONResponse:
                                files={"file": ("speech.webm", await audio.read(), audio.content_type)})
     answer.raise_for_status()
     return JSONResponse({"text": answer.json()["text"].strip()})
-
-
-async def speak(request: Request) -> Response:
-    text = (await request.json())["text"]
-    answer = await client.post(f"{KOKORO}/v1/audio/speech",
-                               json={"model": "kokoro", "input": text, "voice": VOICE, "response_format": "mp3"})
-    answer.raise_for_status()
-    return Response(answer.content, media_type="audio/mpeg")
 
 
 async def monitor(request: Request) -> Response:
@@ -82,7 +72,6 @@ async def monitor_socket(socket: WebSocket) -> None:
 app = Starlette(routes=[
     Route("/_taskdesk/sessions", sessions),
     Route("/_taskdesk/stt", transcribe, methods=["POST"]),
-    Route("/_taskdesk/tts", speak, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),
@@ -91,4 +80,5 @@ app = Starlette(routes=[
 
 
 def serve() -> None:
-    uvicorn.run(app, host=os.environ.get("TASKDESK_HOST", "127.0.0.1"), port=int(os.environ.get("TASKDESK_PORT", "4830")))
+    uvicorn.run(app, host=os.environ.get("TASKDESK_HOST", "127.0.0.1"), port=int(os.environ.get("TASKDESK_PORT", "4830")),
+                timeout_graceful_shutdown=2)

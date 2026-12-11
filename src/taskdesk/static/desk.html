@@ -119,26 +119,21 @@ async function send(text) {
 }
 
 const call = {
-  active: false, muted: false, queue: [], playing: null, recorder: null, lastVoice: 0, threshold: 0.02,
+  active: false, muted: false, recorder: null, lastVoice: 0, threshold: 0.02,
+
+  get playing() { return speechSynthesis.speaking; },
 
   say(text) {
     if (!this.active || this.muted) return;
-    this.queue.push(fetch("/_taskdesk/tts", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }) }).then((r) => r.blob()));
-    if (!this.playing) this.next();
-  },
-
-  async next() {
-    const blob = await this.queue.shift();
-    if (!blob || !this.active) { this.playing = null; return; }
-    this.playing = new Audio(URL.createObjectURL(blob));
-    this.playing.onended = () => this.next();
-    this.playing.play();
+    const plain = text.replace(/```[\s\S]*?```/g, " (código) ").replace(/`([^`]*)`/g, "$1")
+      .replace(/https?:\/\/\S+/g, "enlace").replace(/[*_#>|~-]+/g, " ").replace(/\s+/g, " ").trim();
+    const utterance = new SpeechSynthesisUtterance(plain);
+    utterance.lang = "es-ES";
+    speechSynthesis.speak(utterance);
   },
 
   hush() {
-    this.queue = [];
-    if (this.playing) { this.playing.pause(); this.playing = null; }
+    speechSynthesis.cancel();
   },
 
   async start() {
@@ -160,7 +155,7 @@ const call = {
       const now = Date.now();
       const current = level();
       $("state").textContent = `${this.recorder ? "● grabando" : this.playing ? "▶ hablando" : "escuchando"} · mic ${current.toFixed(3)} / umbral ${this.threshold.toFixed(3)}`;
-      if (current > this.threshold) {
+      if (current > (this.playing ? this.threshold * 3 : this.threshold)) {
         this.hush();
         this.lastVoice = now;
         if (!this.recorder) this.listen(now);
