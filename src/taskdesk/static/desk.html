@@ -231,11 +231,16 @@ async function deliver(text, target) {
   const doc = target === runId && $("chat").classList.contains("embedded") ? $("run").contentDocument : null;
   const box = doc?.querySelector("textarea");
   if (box) {
-    Object.getOwnPropertyDescriptor($("run").contentWindow.HTMLTextAreaElement.prototype, "value").set.call(box, text);
-    box.dispatchEvent(new Event("input", { bubbles: true }));
+    const type = (value) => {
+      Object.getOwnPropertyDescriptor($("run").contentWindow.HTMLTextAreaElement.prototype, "value").set.call(box, value);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    type(text);
     await new Promise((r) => setTimeout(r, 50));
-    const button = [...doc.querySelectorAll("button")].find((b) => /Enviar|Send/.test(b.textContent));
-    if (button && !button.disabled) { button.click(); return; }
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, ctrlKey: true, bubbles: true }));
+    await new Promise((r) => setTimeout(r, 100));
+    if (!box.value) return;
+    type("");
   }
   const answer = await fetch(`/api/run/${target}/message`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
