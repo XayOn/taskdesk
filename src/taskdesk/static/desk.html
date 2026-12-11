@@ -5,13 +5,13 @@
 <title>taskdesk</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 1fr; background: #0f1115; color: #e5e7eb; font: 14px system-ui; }
+  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 1fr; background: #0f1115; color: #e5e7eb; font: 14px system-ui; }
   header { display: flex; gap: 12px; align-items: center; padding: 6px 12px; background: #161a22; border-bottom: 1px solid #262b36; }
   header a, header button, header select { color: inherit; background: #222836; border: 1px solid #333a4a; border-radius: 6px; padding: 4px 10px; font: inherit; text-decoration: none; cursor: pointer; }
   header button.on { background: #b91c1c; border-color: #ef4444; }
   #state { margin-left: auto; opacity: .7; }
   main { display: grid; grid-template: 60fr 40fr / 1fr 1fr; min-height: 0; }
-  iframe { border: 0; width: 100%; height: 100%; background: #000; }
+  iframe { display: block; border: 0; width: 100%; height: 100%; min-height: 0; background: #000; }
   #terminal { grid-area: 1 / 1; }
   #graph { grid-area: 1 / 2 / 3 / 3; border-left: 1px solid #262b36; }
   #chat { grid-area: 2 / 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; border-top: 1px solid #262b36; }
@@ -68,16 +68,19 @@ const show = (envelope) => {
 };
 
 async function load() {
-  const { sessions, ttyd } = await fetch("/_taskdesk/sessions").then((r) => r.json());
-  const id = params.get("session") || sessions[0]?.session_id;
-  $("pick").innerHTML = sessions.map((s) =>
-    `<option value="${s.session_id}" ${s.session_id === id ? "selected" : ""}>${s.repo} #${s.task}</option>`).join("");
-  const current = sessions.find((s) => s.session_id === id);
-  if (!current) { document.querySelector("main").innerHTML = '<p class="empty">Ningún agente tiene tarea abierta.</p>'; return; }
-  $("terminal").src = `${ttyd}/?arg=${encodeURIComponent(current.tmux)}`;
-  $("graph").src = current.ua_url || "about:blank";
+  const [{ sessions, ttyd }, { items: runs }] = await Promise.all(
+    [fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json())]);
+  const tasks = new Map(sessions.map((s) => [s.session_id, s]));
+  const options = [...sessions.map((s) => ({ id: s.session_id, label: `${s.repo} #${s.task}` })),
+    ...runs.filter((r) => r.sessionId && !tasks.has(r.sessionId))
+      .map((r) => ({ id: r.sessionId, label: `${r.cwd.split("/").pop()} · sin tarea` }))];
+  const id = params.get("session") || options[0]?.id;
+  $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""}>${o.label}</option>`).join("");
+  if (!id) { document.querySelector("main").innerHTML = '<p class="empty">No hay agentes.</p>'; return; }
+  const current = tasks.get(id);
+  $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
+  $("graph").src = current?.ua_url || "about:blank";
   $("session").href = `/sessions/${id}`;
-  const runs = (await fetch("/api/run").then((r) => r.json())).items;
   runId = runs.find((r) => r.sessionId === id)?.id;
   if (!runId) { note("Esta sesión no la conduce Run: aquí solo se puede mirar.", "note"); return; }
   const run = await fetch(`/api/run/${runId}?envelopes=1`).then((r) => r.json());
