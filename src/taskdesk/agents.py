@@ -1,4 +1,5 @@
 import json
+import os
 
 import httpx
 
@@ -17,7 +18,7 @@ class Agents:
         return [{"run": run["id"], "session": run.get("sessionId"), "cwd": run.get("cwd"), "status": run["status"],
                  "task": f"{tasks[run['sessionId']]['repo']}#{tasks[run['sessionId']]['task']}"
                  if run.get("sessionId") in tasks else None}
-                for run in runs if run["status"] in LIVE]
+                for run in runs if run["status"] in LIVE and run.get("sessionId") != os.environ.get("CLAUDE_CODE_SESSION_ID")]
 
     def start(self, prompt: str, repo: str) -> str:
         body = {"prompt": prompt, "cwd": str(ROOT / repo), "mode": "conversation", "permissionMode": "bypassPermissions"}
