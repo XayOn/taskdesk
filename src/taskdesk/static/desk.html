@@ -54,7 +54,7 @@ const note = (text, kind = "") => {
 
 const texts = (envelope) => {
   const content = envelope.message?.content;
-  if (typeof content === "string") return [{ kind: envelope.type, text: content }];
+  if (typeof content === "string") return [{ kind: envelope.type, text: content.replace(VOICE, "🎙 ") }];
   return (content || []).flatMap((block) =>
     block.type === "text" ? [{ kind: envelope.type, text: block.text }]
     : block.type === "tool_use" ? [{ kind: "tool", text: `· ${block.name}` }] : []);
@@ -110,11 +110,15 @@ async function load() {
   };
 }
 
-async function send(text) {
+const VOICE = "[llamada de voz: contesta hablado, una o dos frases, menos de 150 caracteres; sin listas, markdown, " +
+  "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo] ";
+
+async function send(text, spoken = false) {
   if (!runId || !text) return;
-  note(text, "user");
+  note(spoken ? `🎙 ${text}` : text, "user");
   const answer = await fetch(`/api/run/${runId}/message`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: spoken ? VOICE + text : text }) });
   if (!answer.ok) note(`No se pudo enviar: ${(await answer.json()).error?.message}`, "note");
 }
 
@@ -129,7 +133,12 @@ const call = {
       .replace(/https?:\/\/\S+/g, "enlace").replace(/[*_#>|~-]+/g, " ").replace(/\s+/g, " ").trim();
     const utterance = new SpeechSynthesisUtterance(plain);
     utterance.lang = "es-ES";
+    this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
     speechSynthesis.speak(utterance);
+  },
+
+  echoes(words) {
+    return this.playing && words.filter((w) => this.spoken.includes(w.toLowerCase())).length > words.length * 0.6;
   },
 
   hush() {
@@ -155,8 +164,7 @@ const call = {
       const now = Date.now();
       const current = level();
       $("state").textContent = `${this.recorder ? "● grabando" : this.playing ? "▶ hablando" : "escuchando"} · mic ${current.toFixed(3)} / umbral ${this.threshold.toFixed(3)}`;
-      if (current > (this.playing ? this.threshold * 3 : this.threshold)) {
-        this.hush();
+      if (current > this.threshold) {
         this.lastVoice = now;
         if (!this.recorder) this.listen(now);
       } else if (this.recorder && now - this.lastVoice > 900) {
@@ -176,8 +184,11 @@ const call = {
       form.append("audio", new Blob(chunks, { type: recorder.mimeType }), "speech.webm");
       const answer = await fetch("/_taskdesk/stt", { method: "POST", body: form });
       if (!answer.ok) { note(`Whisper falló: ${answer.status}`, "note"); return; }
-      const { text } = await answer.json();
-      if (text && !/^[\[(]/.test(text)) send(text); else note(`(no entendí: "${text}")`, "tool");
+      const text = (await answer.json()).text.replace(/[\[(][^\])]*[\])]/g, " ").replace(/\s+/g, " ").trim();
+      const words = text.split(" ").filter((w) => /\p{L}/u.test(w));
+      if (words.length < 2 || this.echoes(words)) return;
+      this.hush();
+      send(text, true);
     };
     recorder.start();
     this.recorder = recorder;

@@ -40,6 +40,7 @@ Open http://127.0.0.1:4830: the monitor, with a "Espacio de trabajo" button.
 | `TASKDESK_MONITOR` | `http://127.0.0.1:4820` |
 | `TASKDESK_TTYD` | `http://127.0.0.1:7681` |
 | `TASKDESK_STT` (OpenAI-compatible Whisper) | `http://127.0.0.1:2022` |
+| `TASKDESK_STT_LANGUAGE` | `es` |
 | `TASKDESK_HOST` / `TASKDESK_PORT` | `127.0.0.1` / `4830` |
 | `TASKDESK_UA_VIEWER` | `~/devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs` |
 

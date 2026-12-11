@@ -17,6 +17,7 @@ from taskdesk.workspace import REGISTRY
 MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
 TTYD = os.environ.get("TASKDESK_TTYD", "http://127.0.0.1:7681")
 WHISPER = os.environ.get("TASKDESK_STT", "http://127.0.0.1:2022")
+LANGUAGE = os.environ.get("TASKDESK_STT_LANGUAGE", "es")
 STATIC = Path(__file__).parent / "static"
 BAR = b'<script src="/_taskdesk/bar.js"></script></body>'
 HOP = {"host", "content-length", "transfer-encoding", "connection", "accept-encoding", "content-encoding"}
@@ -32,7 +33,7 @@ async def sessions(_: Request) -> JSONResponse:
 async def transcribe(request: Request) -> JSONResponse:
     form = await request.form()
     audio = form["audio"]
-    answer = await client.post(f"{WHISPER}/v1/audio/transcriptions", data={"model": "whisper-1"},
+    answer = await client.post(f"{WHISPER}/v1/audio/transcriptions", data={"model": "whisper-1", "language": LANGUAGE},
                                files={"file": ("speech.webm", await audio.read(), audio.content_type)})
     answer.raise_for_status()
     return JSONResponse({"text": answer.json()["text"].strip()})
