@@ -49,3 +49,10 @@ Open http://127.0.0.1:4830: the monitor, with a "Espacio de trabajo" button.
 Each session that starts or resumes a task writes
 `~/.local/state/taskdesk/sessions/<session id>.json` (worktree, tmux session,
 nvim socket, dashboard URL); the desk reads only that.
+
+The header shows Claude's 5 h and weekly usage if a status line saves what
+Claude Code sends it, in `~/.claude/settings.json`:
+
+```json
+"statusLine": {"type": "command", "command": "tee ~/.local/state/taskdesk/usage.json >/dev/null"}
+```
