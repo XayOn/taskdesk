@@ -15,6 +15,11 @@
   #usage i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 9px system-ui; color: #9ca3af;
     background: radial-gradient(#161a22 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 1%), #2a2f3a 0); }
   #state { opacity: .7; }
+  #level { position: relative; width: 90px; height: 10px; border-radius: 5px; overflow: hidden; background: #2a2f3a; }
+  #level b { display: block; height: 100%; width: var(--l); background: var(--c); transition: width 50ms linear; }
+  #level::before, #level::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: #e5e7eb99; }
+  #level::before { left: 25%; }
+  #level::after { left: 50%; }
   main { display: grid; grid-template: 60fr 40fr / min(1010px, 70vw) 1fr; min-height: 0; }
   iframe { display: block; border: 0; width: 100%; height: 100%; min-height: 0; background: #000; }
   #terminal { grid-area: 1 / 1; }
@@ -53,6 +58,7 @@
   <a href="/_taskdesk/master" title="Chat maestro">💬</a>
   <span id="usage"><i id="five_hour">5h</i><i id="seven_day">7d</i></span>
   <span id="alert"></span>
+  <span id="level" hidden><b></b></span>
   <span id="state"></span>
 </header>
 <main>
@@ -261,7 +267,7 @@ const call = {
     const samples = new Float32Array(analyser.fftSize);
     const level = () => { analyser.getFloatTimeDomainData(samples); return Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length); };
     await context.resume();
-    $("state").textContent = "calibrando, no hables…";
+    $("state").textContent = "⏳ calibrando, no hables…";
     let floor = 0;
     for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 50)); floor = Math.max(floor, level()); }
     this.threshold = Math.max(0.02, floor * 3);
@@ -271,7 +277,13 @@ const call = {
     this.timer = setInterval(() => {
       const now = Date.now();
       const current = this.deaf ? 0 : level();
-      $("state").textContent = `${this.recorder ? "● grabando" : this.playing ? "▶ hablando" : "escuchando"} · mic ${current.toFixed(3)} / umbral ${this.threshold.toFixed(3)}`;
+      const mode = this.deaf ? ["🔇", "#4b5563", "silenciado"] : this.recorder ? ["🔴", "#ef4444", "grabando"]
+        : this.playing ? ["🔊", "#3b82f6", "hablando"] : ["👂", "#9ca3af", "escuchando"];
+      $("state").textContent = mode[0];
+      $("level").hidden = false;
+      $("level").style.setProperty("--l", `${Math.min(100, current / this.threshold * 25)}%`);
+      $("level").style.setProperty("--c", mode[1]);
+      $("level").title = `${mode[2]} · mic ${current.toFixed(3)} · umbral ${this.threshold.toFixed(3)} (raya 1) · cortar voz ${(this.threshold * 2).toFixed(3)} (raya 2)`;
       this.loudSince = current > this.threshold * 2 ? this.loudSince || now : 0;
       if (this.playing && this.loudSince && now - this.loudSince > 300) this.hush();
       if (current > this.threshold) {
@@ -316,6 +328,7 @@ const call = {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.context?.close();
     $("state").textContent = "";
+    $("level").hidden = true;
   },
 };
 
