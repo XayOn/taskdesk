@@ -11,8 +11,9 @@
   header button.on { background: #b91c1c; border-color: #ef4444; }
   #rate { width: 90px; vertical-align: middle; }
   #alert { margin-left: auto; color: #fbbf24; }
-  #usage { display: flex; flex-direction: column; gap: 3px; }
-  #usage meter { width: 70px; height: 6px; }
+  #usage { display: flex; gap: 6px; }
+  #usage i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 9px system-ui; color: #9ca3af;
+    background: radial-gradient(#161a22 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 1%), #2a2f3a 0); }
   #state { opacity: .7; }
   main { display: grid; grid-template: 60fr 40fr / min(1010px, 70vw) 1fr; min-height: 0; }
   iframe { display: block; border: 0; width: 100%; height: 100%; min-height: 0; background: #000; }
@@ -50,7 +51,7 @@
   <button id="mute" hidden title="Silenciar micro">🎙️</button>
   <label title="Velocidad de lectura">🔊 <input id="rate" type="range" min="0.8" max="2.5" step="0.1"> <span id="rate-value"></span></label>
   <a href="/_taskdesk/master" title="Chat maestro">💬</a>
-  <span id="usage"><meter id="five_hour" max="100" low="60" high="85" optimum="0"></meter><meter id="seven_day" max="100" low="60" high="85" optimum="0"></meter></span>
+  <span id="usage"><i id="five_hour">5h</i><i id="seven_day">7d</i></span>
   <span id="alert"></span>
   <span id="state"></span>
 </header>
@@ -374,7 +375,8 @@ const usage = async () => {
     const l = limits[id];
     $(id).hidden = !l;
     if (!l) continue;
-    $(id).value = l.used_percentage;
+    $(id).style.setProperty("--p", l.used_percentage);
+    $(id).style.setProperty("--c", l.used_percentage < 60 ? "#22c55e" : l.used_percentage < 85 ? "#eab308" : "#ef4444");
     $(id).title = `${name}: ${Math.round(l.used_percentage)}%, se reinicia ${new Date(l.resets_at * 1000)
       .toLocaleString("es-ES", {weekday: "short", hour: "2-digit", minute: "2-digit"})}`;
   }
