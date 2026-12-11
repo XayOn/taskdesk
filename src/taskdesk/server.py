@@ -78,6 +78,13 @@ def agent_say(run: str, text: str) -> str:
     return "sent"
 
 
+@mcp.tool(description="Bring the session `session` (session id from agent_list) up on the user's desk; the call "
+                      "with the master stays on.")
+def agent_show(session: str) -> str:
+    Agents().show(session)
+    return "shown"
+
+
 @mcp.tool(description="The last `last` things the agent session with run id `run` said, oldest first.")
 def agent_read(run: str, last: int = 3) -> list[str]:
     return Agents().read(run, last)

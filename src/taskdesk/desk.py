@@ -12,12 +12,12 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from taskdesk.workspace import MONITOR, REGISTRY, ROOT
+from taskdesk.workspace import FOCUS, MONITOR, REGISTRY, ROOT
 
 MASTER = REGISTRY.parent / "master"
 MASTER_PROMPT = (
     "Eres la sesión maestra de taskdesk. No programas, coordinas las demás sesiones con agent_list, agent_start, "
-    "agent_say y agent_read del MCP taskdesk; para empezar una tarea usa agent_start con el repo y el prompt «/task N». "
+    "agent_say, agent_read y agent_show (para llevarme a una sesión) del MCP taskdesk; para empezar una tarea usa agent_start con el repo y el prompt «/task N». "
     "Te llegarán mensajes «[aviso]» cuando otra sesión acabe un turno: cuéntamelo en una frase y dime si necesita algo "
     "de mí. Ahora espera mi primera instrucción sin hacer nada.")
 TTYD = os.environ.get("TASKDESK_TTYD", "http://127.0.0.1:7681")
@@ -34,6 +34,10 @@ async def sessions(_: Request) -> JSONResponse:
     entries = [json.loads(p.read_text()) for p in sorted(REGISTRY.glob("*.json"), key=lambda p: -p.stat().st_mtime)]
     return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT),
                          "master": MASTER.read_text() if MASTER.exists() else None})
+
+
+async def focus(_: Request) -> JSONResponse:
+    return JSONResponse({"session": FOCUS.read_text(), "at": FOCUS.stat().st_mtime} if FOCUS.exists() else {})
 
 
 async def transcribe(request: Request) -> JSONResponse:
@@ -95,6 +99,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/sessions", sessions),
     Route("/_taskdesk/stt", transcribe, methods=["POST"]),
     Route("/_taskdesk/master", master),
+    Route("/_taskdesk/focus", focus),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),

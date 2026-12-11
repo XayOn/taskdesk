@@ -56,7 +56,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null;
+let runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null, watch = null;
 const boss = () => coordinating || (params.get("master") ? runId : null);
 
 const connect = () => {
@@ -114,6 +114,9 @@ async function load() {
     fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json()),
     fetch("/api/sessions?limit=30").then((r) => r.json())]);
   root = workspaceRoot;
+  $("resume").hidden = true;
+  $("alert").textContent = "";
+  $("chat").classList.remove("embedded");
   const recent = all.filter((s) => s.id !== masterId);
   const tasks = new Map(sessions.map((s) => [s.session_id, s]));
   const live = new Set(runs.map((r) => r.sessionId));
@@ -132,7 +135,8 @@ async function load() {
   document.querySelector("main").classList.toggle("solo", !current);
   $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
   $("graph").src = current?.ua_url || "about:blank";
-  const watch = current && setInterval(async () => {
+  clearInterval(watch);
+  watch = current && setInterval(async () => {
     const { sessions: open } = await fetch("/_taskdesk/sessions").then((r) => r.json());
     if (open.some((s) => s.session_id === id)) return;
     clearInterval(watch);
@@ -328,6 +332,25 @@ $("pick").onchange = () => {
   location.href = choice === "chat" ? "/_taskdesk/master" : `?session=${choice}`;
 };
 document.querySelector("form").onsubmit = (e) => { e.preventDefault(); send($("say").value.trim()); $("say").value = ""; };
+let seen = Infinity;
+fetch("/_taskdesk/focus").then((r) => r.json()).then((f) => { seen = f.at || 0; });
+setInterval(async () => {
+  if (!boss()) return;
+  const wanted = await fetch("/_taskdesk/focus").then((r) => r.json());
+  if (!(wanted.at > seen)) return;
+  seen = wanted.at;
+  if (call.active && !coordinating) {
+    coordinating = runId;
+    [$("call").textContent, $("coord").textContent] = ["Llamar", "Colgar"];
+    $("call").classList.remove("on");
+    $("coord").classList.add("on");
+  }
+  params.set("session", wanted.session);
+  params.delete("master");
+  params.delete("call");
+  history.replaceState(null, "", `?${params}`);
+  load();
+}, 2000);
 if (params.get("call")) {
   const start = document.createElement("button");
   start.id = "start";
