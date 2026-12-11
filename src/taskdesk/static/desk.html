@@ -87,10 +87,11 @@ async function load() {
   $("session").href = `/sessions/${id}`;
   runId = runs.find((r) => r.sessionId === id)?.id;
   if (!runId) {
-    note("Esta sesión no está viva en Run.", "note");
+    const { session } = await fetch(`/api/sessions/${id}`).then((r) => r.json());
+    if (session.status === "active") { note("Sesión viva fuera de Run (terminal): aquí solo se mira.", "note"); return; }
+    note("Esta sesión está parada.", "note");
     $("resume").hidden = false;
     $("resume").onclick = async () => {
-      const { session } = await fetch(`/api/sessions/${id}`).then((r) => r.json());
       const answer = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ resumeSessionId: id, cwd: session.cwd, mode: "conversation", permissionMode: "bypassPermissions" }) });
       if (answer.ok) location.reload(); else note(`No se pudo reanudar: ${(await answer.json()).error?.message}`, "note");
