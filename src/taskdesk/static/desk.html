@@ -72,8 +72,7 @@ const notify = async (run, result) => {
   const { items } = await fetch("/api/run").then((r) => r.json());
   const session = items.find((r) => r.id === run)?.sessionId;
   const text = `[aviso] ${labels.get(session) || session || run} (run ${run}) ha acabado su turno: ${result.slice(0, 500)}`;
-  await fetch(`/api/run/${runId}/message`, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: call.active ? VOICE + text : text }) });
+  await deliver(call.active ? VOICE + text : text);
 };
 
 const note = (text, kind = "") => {
@@ -178,9 +177,21 @@ async function send(text, spoken = false) {
   if (!text || !(runId || fresh)) return;
   note(spoken ? `🎙 ${text}` : text, "user");
   if (fresh) { await create(spoken ? VOICE + text : text); return; }
+  await deliver(spoken ? VOICE + text : text);
+}
+
+async function deliver(text) {
+  const doc = $("chat").classList.contains("embedded") ? $("run").contentDocument : null;
+  const box = doc?.querySelector("textarea");
+  if (box) {
+    Object.getOwnPropertyDescriptor($("run").contentWindow.HTMLTextAreaElement.prototype, "value").set.call(box, text);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    const button = [...doc.querySelectorAll("button")].find((b) => /Enviar|Send/.test(b.textContent));
+    if (button && !button.disabled) { button.click(); return; }
+  }
   const answer = await fetch(`/api/run/${runId}/message`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: spoken ? VOICE + text : text }) });
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
   if (!answer.ok) note(`No se pudo enviar: ${(await answer.json()).error?.message}`, "note");
 }
 
@@ -244,14 +255,14 @@ const call = {
     const recorder = new MediaRecorder(this.stream);
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = async () => {
-      if (Date.now() - startedAt < 1300) return;
+      if (Date.now() - startedAt < 500) return;
       const form = new FormData();
       form.append("audio", new Blob(chunks, { type: recorder.mimeType }), "speech.webm");
       const answer = await fetch("/_taskdesk/stt", { method: "POST", body: form });
       if (!answer.ok) { note(`Whisper falló: ${answer.status}`, "note"); return; }
       const text = (await answer.json()).text.replace(/[\[(][^\])]*[\])]/g, " ").replace(/\s+/g, " ").trim();
       const words = text.split(" ").filter((w) => /\p{L}/u.test(w));
-      if (words.length < 2 || this.echoes(words)) return;
+      if (!words.length || /amara|subt[ií]tulos|gracias por ver/i.test(text) || this.echoes(words)) return;
       this.hush();
       send(text, true);
     };
