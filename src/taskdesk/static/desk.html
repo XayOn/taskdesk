@@ -44,6 +44,7 @@
   <button id="resume" hidden>Reanudar en Run</button>
   <button id="call">Llamar</button>
   <button id="coord">Llamada maestra</button>
+  <a href="/_taskdesk/master">Chat maestro</a>
   <span id="alert"></span>
   <span id="state"></span>
 </header>
@@ -121,9 +122,9 @@ async function load() {
     (s.name || "").slice(0, 40), live.has(s.id) ? "● Run" : s.status].filter(Boolean).join(" · ") }));
   labels = new Map(options.map((o) => [o.id, o.label]));
   const id = params.get("session") || options[0]?.id;
-  if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: id === masterId ? "Chat de coordinación" : id.slice(0, 8) });
-  if (id !== masterId) options.unshift({ id: "chat", label: "Chat de coordinación" });
-  options.unshift({ id: "call", label: "Llamada a coordinación" });
+  if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: id === masterId ? "Chat maestro" : id.slice(0, 8) });
+  if (id !== masterId) options.unshift({ id: "chat", label: "Chat maestro" });
+  options.unshift({ id: "call", label: "Llamada maestra" });
   $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""}>${o.label}</option>`).join("");
   if (!id) { note("No hay sesiones: pulsa «Nueva».", "note"); return; }
   $("pick").dataset.shown = id;
