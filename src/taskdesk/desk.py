@@ -59,6 +59,11 @@ async def step(request: Request) -> Response:
     return Response(status_code=204)
 
 
+def cursor(request: Request) -> JSONResponse:
+    entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
+    return JSONResponse(Editor(Workspace.of(Path(entry["worktree"]))).cursor())
+
+
 def follow(request: Request) -> Response:
     file = Path(request.query_params["file"])
     workspace = Workspace.of(file.parent)
@@ -128,6 +133,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/focus", focus),
     Route("/_taskdesk/usage", usage),
     Route("/_taskdesk/follow", follow),
+    Route("/_taskdesk/cursor/{session}", cursor),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,

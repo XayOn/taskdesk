@@ -213,10 +213,11 @@ async function create(text) {
 const VOICE = "[llamada de voz: contesta hablado, una o dos frases, menos de 150 caracteres; sin listas, markdown, " +
   "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo] ";
 
-async function send(text, spoken = false) {
+async function send(text, spoken = false, where = null) {
   const target = (spoken && coordinating) || runId;
   if (!text || !(target || fresh)) return;
   note(spoken ? `🎙 ${text}` : text, "user");
+  if (where) text = `${text}\n[«esto» es lo que tengo bajo el cursor en el editor, ${where.at}:\n${where.code}]`;
   if (fresh && !(spoken && coordinating)) { await create(spoken ? VOICE + text : text); return; }
   await deliver(spoken ? VOICE + text : text, target);
 }
@@ -301,6 +302,7 @@ const call = {
   listen(startedAt) {
     const chunks = [];
     const recorder = new MediaRecorder(this.stream);
+    const where = $("changes").hidden ? null : fetch(`/_taskdesk/cursor/${$("pick").dataset.shown}`).then((r) => r.ok ? r.json() : null);
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = async () => {
       if (Date.now() - startedAt < 500) return;
@@ -317,7 +319,7 @@ const call = {
         fetch(`/_taskdesk/step/${$("pick").dataset.shown}/${step[1] === "siguiente" ? 1 : -1}`, { method: "POST" });
         return;
       }
-      send(text, true);
+      send(text, true, await where);
     };
     recorder.start();
     this.recorder = recorder;
