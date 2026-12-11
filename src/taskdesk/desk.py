@@ -53,6 +53,19 @@ async def step(request: Request) -> Response:
     return Response(status_code=204)
 
 
+async def say(request: Request) -> Response:
+    body = await request.json()
+    rate = round(min(max((body["rate"] - 1) * 100, -100), 100))
+    process = await asyncio.create_subprocess_exec("spd-say", "-w", "-l", LANGUAGE, "-r", str(rate), "--", body["text"])
+    await process.wait()
+    return Response(status_code=204)
+
+
+async def hush(_: Request) -> Response:
+    await (await asyncio.create_subprocess_exec("spd-say", "-C")).wait()
+    return Response(status_code=204)
+
+
 async def transcribe(request: Request) -> JSONResponse:
     form = await request.form()
     audio = form["audio"]
@@ -111,6 +124,8 @@ async def monitor_socket(socket: WebSocket) -> None:
 app = Starlette(routes=[
     Route("/_taskdesk/sessions", sessions),
     Route("/_taskdesk/stt", transcribe, methods=["POST"]),
+    Route("/_taskdesk/say", say, methods=["POST"]),
+    Route("/_taskdesk/hush", hush, methods=["POST"]),
     Route("/_taskdesk/master", master),
     Route("/_taskdesk/focus", focus),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),

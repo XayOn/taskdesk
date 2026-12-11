@@ -230,18 +230,19 @@ async function deliver(text, target) {
 const call = {
   active: false, muted: false, recorder: null, lastVoice: 0, threshold: 0.02,
 
-  get playing() { return speechSynthesis.speaking; },
+  speaking: 0,
+  get playing() { return this.speaking > 0; },
 
   say(text) {
     if (!this.active || this.muted) return;
     const plain = text.replace(/```[\s\S]*?```/g, " (código) ").replace(/`([^`]*)`/g, "$1")
       .replace(/https?:\/\/\S+/g, "enlace").replace(/[*_#>|~-]+/g, " ").replace(/\s+/g, " ").trim();
-    const utterance = new SpeechSynthesisUtterance(plain);
-    utterance.lang = "es-ES";
-    utterance.rate = Number($("rate").value);
-    utterance.onerror = (event) => note(`La voz falló: ${event.error}`, "note");
     this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
-    speechSynthesis.speak(utterance);
+    this.speaking++;
+    fetch("/_taskdesk/say", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: plain, rate: Number($("rate").value) }) })
+      .then((answer) => { if (!answer.ok) note(`La voz falló: ${answer.status}`, "note"); })
+      .finally(() => { this.speaking--; });
   },
 
   echoes(words) {
@@ -249,7 +250,7 @@ const call = {
   },
 
   hush() {
-    speechSynthesis.cancel();
+    fetch("/_taskdesk/hush", { method: "POST" });
   },
 
   async start() {
