@@ -47,7 +47,7 @@ def edited(event: dict) -> dict | None:
 def bash_guard(event: dict) -> dict | None:
     for segment in re.split(r";|&&|\|\|", event.get("tool_input", {}).get("command", "")):
         segment = re.sub(r"^\s*(cd \S+\s*)?", "", segment)
-        if READER.search(segment) and CODE.search(segment):
+        if READER.search(segment) and CODE.search(segment.split("<<")[0]):
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                            "permissionDecisionReason": GUARD.format(segment=segment[:80])}}
     return None

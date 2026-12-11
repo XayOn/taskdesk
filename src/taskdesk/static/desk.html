@@ -30,6 +30,7 @@
   <a href="/">← Monitor</a>
   <select id="pick"></select>
   <a id="session" target="_top">Sesión</a>
+  <button id="resume" hidden>Reanudar en Run</button>
   <button id="call">Llamar</button>
   <span id="state"></span>
 </header>
@@ -75,6 +76,7 @@ async function load() {
     ...runs.filter((r) => r.sessionId && !tasks.has(r.sessionId))
       .map((r) => ({ id: r.sessionId, label: `${r.cwd.split("/").pop()} · sin tarea` }))];
   const id = params.get("session") || options[0]?.id;
+  if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: `${id.slice(0, 8)} · parada` });
   $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""}>${o.label}</option>`).join("");
   if (!id) { document.querySelector("main").innerHTML = '<p class="empty">No hay agentes.</p>'; return; }
   const current = tasks.get(id);
@@ -82,7 +84,17 @@ async function load() {
   $("graph").src = current?.ua_url || "about:blank";
   $("session").href = `/sessions/${id}`;
   runId = runs.find((r) => r.sessionId === id)?.id;
-  if (!runId) { note("Esta sesión no la conduce Run: aquí solo se puede mirar.", "note"); return; }
+  if (!runId) {
+    note("Esta sesión no está viva en Run.", "note");
+    $("resume").hidden = false;
+    $("resume").onclick = async () => {
+      const { session } = await fetch(`/api/sessions/${id}`).then((r) => r.json());
+      const answer = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeSessionId: id, cwd: session.cwd, mode: "conversation", permissionMode: "bypassPermissions" }) });
+      if (answer.ok) location.reload(); else note(`No se pudo reanudar: ${(await answer.json()).error?.message}`, "note");
+    };
+    return;
+  }
   const run = await fetch(`/api/run/${runId}?envelopes=1`).then((r) => r.json());
   call.muted = true;
   (run.envelopes || []).forEach(show);

@@ -12,8 +12,8 @@
     .then((d) => { registered = new Set(d.sessions.map((s) => s.session_id)); });
   const follow = () => {
     const id = (location.pathname.match(/\/sessions\/([0-9a-f-]{36})/) || [])[1];
-    button.href = id && registered.has(id) ? `/_taskdesk/desk.html?session=${id}` : "/_taskdesk/desk.html";
-    button.style.opacity = id && registered.has(id) ? "1" : "0.6";
+    button.href = id ? `/_taskdesk/desk.html?session=${id}` : "/_taskdesk/desk.html";
+    button.style.opacity = id && registered.has(id) ? "1" : "0.75";
   };
   refresh().then(follow);
   setInterval(refresh, 10000);
