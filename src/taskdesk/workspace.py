@@ -10,8 +10,9 @@ RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 ROOT = Path(os.environ.get("TASKDESK_ROOT", Path.home() / "devel")).expanduser()
 REGISTRY = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "taskdesk/sessions"
 FOCUS = REGISTRY.parent / "focus"
-MONITOR =os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
-TEST_FILE =re.compile(r"(^|/)tests?/|(^|/)test_|_test\.|\.spec\.|\.test\.")
+MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
+HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
+TEST_FILE = re.compile(r"(^|/)tests?/|(^|/)test_|_test\.|\.spec\.|\.test\.")
 
 
 class TaskError(Exception):
@@ -69,6 +70,17 @@ class Workspace:
     @property
     def base(self) -> str:
         return git(self.path, "merge-base", "HEAD", base_ref(self.path))
+
+    def hunks(self) -> list[tuple[str, int, int]]:
+        found: list[tuple[str, int, int]] = []
+        current = ""
+        for line in git(self.path, "diff", "-U0", self.base).splitlines():
+            if line.startswith("+++ b/"):
+                current = line[6:]
+            elif (hunk := HUNK.match(line)) and not TEST_FILE.search(current):
+                start, count = int(hunk[1]), int(hunk[2] or 1)
+                found.append((current, start, start + max(count - 1, 0)))
+        return found
 
     def changed(self) -> list[str]:
         return [f for f in git(self.path, "diff", "--name-only", self.base).splitlines() if not TEST_FILE.search(f)]

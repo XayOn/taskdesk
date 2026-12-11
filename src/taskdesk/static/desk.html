@@ -45,6 +45,7 @@
   <button id="changes" hidden>Cambios</button>
   <button id="call">Llamar</button>
   <button id="coord">Llamada maestra</button>
+  <button id="mute" hidden>Silenciar micro</button>
   <a href="/_taskdesk/master">Chat maestro</a>
   <span id="alert"></span>
   <span id="state"></span>
@@ -261,7 +262,7 @@ const call = {
     this.context = context;
     this.timer = setInterval(() => {
       const now = Date.now();
-      const current = level();
+      const current = this.deaf ? 0 : level();
       $("state").textContent = `${this.recorder ? "● grabando" : this.playing ? "▶ hablando" : "escuchando"} · mic ${current.toFixed(3)} / umbral ${this.threshold.toFixed(3)}`;
       this.loudSince = current > this.threshold * 2 ? this.loudSince || now : 0;
       if (this.playing && this.loudSince && now - this.loudSince > 300) this.hush();
@@ -312,11 +313,20 @@ const dial = async (button, toMaster) => {
   } catch (error) {
     note(`No arranca la llamada: ${error.name}: ${error.message}`, "note");
   }
+  call.deaf = false;
+  $("mute").hidden = !call.active;
+  $("mute").classList.remove("on");
+  $("mute").textContent = "Silenciar micro";
   for (const [b, label] of [[$("call"), "Llamar"], [$("coord"), "Llamada maestra"]]) {
     const on = call.active && b === button;
     b.classList.toggle("on", on);
     b.textContent = on ? "Colgar" : label;
   }
+};
+$("mute").onclick = () => {
+  call.deaf = !call.deaf;
+  $("mute").classList.toggle("on", call.deaf);
+  $("mute").textContent = call.deaf ? "Micro silenciado" : "Silenciar micro";
 };
 $("call").onclick = () => dial($("call"), false);
 $("coord").onclick = () => dial($("coord"), true);

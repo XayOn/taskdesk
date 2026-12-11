@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -8,13 +7,12 @@ import time
 import urllib.request
 from pathlib import Path
 
-from taskdesk.workspace import TEST_FILE, TaskError, Workspace, git
+from taskdesk.workspace import TaskError, Workspace
 
 VIEWER = Path(os.environ.get(
     "TASKDESK_UA_VIEWER",
     Path.home() / "devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs",
 ))
-HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 
 class Viewer:
@@ -83,14 +81,7 @@ class Viewer:
         info = self.info()
         if not info or not self.graph.exists():
             return 0
-        hunks: list[tuple[str, int, int]] = []
-        current = ""
-        for line in git(self.workspace.path, "diff", "-U0", self.workspace.base).splitlines():
-            if line.startswith("+++ b/"):
-                current = line[6:]
-            elif (hunk := HUNK.match(line)) and not TEST_FILE.search(current):
-                start, count = int(hunk[1]), int(hunk[2] or 1)
-                hunks.append((current, start, start + max(count - 1, 0)))
+        hunks = self.workspace.hunks()
         files = {h[0] for h in hunks}
         ids = [n["id"] for n in json.loads(self.graph.read_text())["nodes"] if n.get("filePath") in files and (
             n["type"] == "file" or any(p == n["filePath"] and s <= n.get("lineRange", [0, -1])[1] and e >= n.get("lineRange", [0, -1])[0]

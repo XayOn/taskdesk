@@ -1,5 +1,6 @@
 import os
 import subprocess
+import time
 from pathlib import Path
 
 from taskdesk.workspace import Workspace
@@ -20,6 +21,17 @@ class Editor:
 
     def close(self) -> None:
         subprocess.run(["tmux", "kill-session", "-t", f"={self.workspace.tmux}"], capture_output=True, check=False)
+
+    def review(self, listing: Path) -> None:
+        socket = self.workspace.nvim_socket
+        self.ensure()
+        for _ in range(50):
+            if socket.is_socket():
+                break
+            time.sleep(0.1)
+        keys = (f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:cgetfile {listing} | vertical botright copen 35 | wincmd p | cfirst"
+                " | silent! lua pcall(DiffFold, true); pcall(ChangeComments, true)<CR>")
+        subprocess.run(["nvim", "--server", str(socket), "--remote-send", keys], capture_output=True, check=False)
 
     def open(self, file: Path, line: int | None = None) -> None:
         socket = self.workspace.nvim_socket

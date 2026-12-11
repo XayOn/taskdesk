@@ -7,7 +7,8 @@ from taskdesk.editor import Editor
 from taskdesk.viewer import Viewer
 from taskdesk.workspace import RUNTIME, TaskError, Workspace, base_ref, git
 
-CHECKS = (["uv", "run", "ruff", "check", "."], ["uv", "run", "mypy"], ["uv", "run", "pytest", "-q"])
+NOTE = re.compile(r"^- \*\*L(\d+)[\d-]*\*\*:?\s*(.*)")
+CHECKS =(["uv", "run", "ruff", "check", "."], ["uv", "run", "mypy"], ["uv", "run", "pytest", "-q"])
 
 
 class Tasks:
@@ -70,10 +71,20 @@ class Tasks:
 
     def changes(self, number: str) -> dict:
         workspace = self.find(number)
+        notes = Path(git(workspace.path, "rev-parse", "--absolute-git-dir")) / "ua-notes"
+        entries = []
+        for path, start, end in workspace.hunks():
+            note = notes / f"{path}.md"
+            said = [(int(m[1]), m[2]) for m in (NOTE.match(line) for line in (note.read_text().splitlines() if note.exists() else []))
+                    if m and start <= int(m[1]) <= end]
+            entries += [f"{path}:{line}: {text}" for line, text in said] or [f"{path}:{start}: (sin nota) L{start}-{end}"]
+        listing = RUNTIME / f"changes-{workspace.repo}-{workspace.task}.txt"
+        listing.write_text("\n".join(entries))
+        if entries:
+            Editor(workspace).review(listing)
         changed = workspace.changed()
-        if changed:
-            Editor(workspace).open(workspace.path / changed[0])
-        return {"changed": changed, "highlighted": Viewer(workspace).show_changes(changed[0] if changed else None)}
+        return {"changed": changed, "entries": len(entries),
+                "highlighted": Viewer(workspace).show_changes(changed[0] if changed else None)}
 
     def check(self, number: str) -> list[dict]:
         workspace = self.find(number)
