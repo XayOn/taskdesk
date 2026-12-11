@@ -79,6 +79,7 @@ const connect = () => {
   socket ??= new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   socket.onmessage = (event) => {
     const { type, data } = JSON.parse(event.data);
+    if (type === "run_stream" && !coordinating && data.envelope.session_id === $("pick").dataset.shown) runId = data.id;
     if (type === "run_stream" && data.id === (coordinating || runId)) show(data.envelope);
     if (type === "run_status" && data.id === runId) $("state").textContent = data.status;
     if (boss() && type === "run_stream" && data.id !== boss() && data.envelope.type === "result") {
