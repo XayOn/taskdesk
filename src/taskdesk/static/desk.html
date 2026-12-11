@@ -148,15 +148,19 @@ const call = {
     context.createMediaStreamSource(stream).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
     const level = () => { analyser.getFloatTimeDomainData(samples); return Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length); };
+    await context.resume();
+    $("state").textContent = "calibrando, no hables…";
     let floor = 0;
     for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 50)); floor = Math.max(floor, level()); }
-    this.threshold = Math.max(0.02, floor * 3);
+    this.threshold = Math.max(0.01, floor * 2);
     this.active = true;
     this.stream = stream;
     this.context = context;
     this.timer = setInterval(() => {
       const now = Date.now();
-      if (level() > this.threshold) {
+      const current = level();
+      $("state").textContent = `${this.recorder ? "● grabando" : this.playing ? "▶ hablando" : "escuchando"} · mic ${current.toFixed(3)} / umbral ${this.threshold.toFixed(3)}`;
+      if (current > this.threshold) {
         this.hush();
         this.lastVoice = now;
         if (!this.recorder) this.listen(now);
@@ -165,7 +169,6 @@ const call = {
         this.recorder = null;
       }
     }, 50);
-    $("state").textContent = "en llamada";
   },
 
   listen(startedAt) {
@@ -176,8 +179,10 @@ const call = {
       if (Date.now() - startedAt < 1300) return;
       const form = new FormData();
       form.append("audio", new Blob(chunks, { type: recorder.mimeType }), "speech.webm");
-      const { text } = await fetch("/_taskdesk/stt", { method: "POST", body: form }).then((r) => r.json());
-      if (text && !/^[\[(]/.test(text)) send(text);
+      const answer = await fetch("/_taskdesk/stt", { method: "POST", body: form });
+      if (!answer.ok) { note(`Whisper falló: ${answer.status}`, "note"); return; }
+      const { text } = await answer.json();
+      if (text && !/^[\[(]/.test(text)) send(text); else note(`(no entendí: "${text}")`, "tool");
     };
     recorder.start();
     this.recorder = recorder;
@@ -194,7 +199,11 @@ const call = {
 };
 
 $("call").onclick = async () => {
-  if (call.active) call.stop(); else await call.start();
+  try {
+    if (call.active) call.stop(); else await call.start();
+  } catch (error) {
+    note(`No arranca la llamada: ${error.name}: ${error.message}`, "note");
+  }
   $("call").classList.toggle("on", call.active);
   $("call").textContent = call.active ? "Colgar" : "Llamar";
 };
