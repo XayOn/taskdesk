@@ -22,15 +22,16 @@ class Editor:
     def close(self) -> None:
         subprocess.run(["tmux", "kill-session", "-t", f"={self.workspace.tmux}"], capture_output=True, check=False)
 
-    def review(self, listing: Path) -> None:
+    def review(self, files: list[Path]) -> None:
         socket = self.workspace.nvim_socket
         self.ensure()
         for _ in range(50):
             if socket.is_socket():
                 break
             time.sleep(0.1)
-        keys = (f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:cgetfile {listing} | vertical botright copen 35 | wincmd p | cfirst"
-                " | silent! lua pcall(DiffFold, true); pcall(ChangeComments, true)<CR>")
+        names = [str(f).replace(" ", "\\ ") for f in files]
+        keys = (f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:cclose | {''.join(f'silent! badd {n} | ' for n in names)}drop {names[0]}"
+                " | silent! lua pcall(DiffFold, true); pcall(ChangeComments, true); pcall(ChangeNotes, true)<CR>")
         subprocess.run(["nvim", "--server", str(socket), "--remote-send", keys], capture_output=True, check=False)
 
     def open(self, file: Path, line: int | None = None) -> None:

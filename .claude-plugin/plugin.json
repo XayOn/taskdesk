@@ -1,6 +1,6 @@
 {
   "name": "taskdesk",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "/task: one worktree, tmux nvim and Understand Anything dashboard per task; MCP tools for agents; a desk that puts terminal, chat and graph of each agent side by side in front of Claude Code Agent Monitor",
   "author": { "name": "XayOn" },
   "repository": "https://github.com/XayOn/taskdesk",
