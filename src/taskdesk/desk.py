@@ -17,6 +17,7 @@ from taskdesk.tasks import Tasks
 from taskdesk.workspace import FOCUS, MONITOR, REGISTRY, ROOT, Workspace
 
 MASTER = REGISTRY.parent / "master"
+USAGE = REGISTRY.parent / "usage.json"
 MASTER_PROMPT = (
     "Eres la sesión maestra de taskdesk. No programas, coordinas las demás sesiones con agent_list, agent_start, "
     "agent_say, agent_read y agent_show (para llevarme a una sesión) del MCP taskdesk; para empezar una tarea usa agent_start con el repo y el prompt «/task N». "
@@ -36,6 +37,10 @@ async def sessions(_: Request) -> JSONResponse:
     entries = [json.loads(p.read_text()) for p in sorted(REGISTRY.glob("*.json"), key=lambda p: -p.stat().st_mtime)]
     return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT),
                          "master": MASTER.read_text() if MASTER.exists() else None})
+
+
+async def usage(_: Request) -> JSONResponse:
+    return JSONResponse(json.loads(USAGE.read_text()).get("rate_limits", {}) if USAGE.exists() else {})
 
 
 async def focus(_: Request) -> JSONResponse:
@@ -113,6 +118,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/stt", transcribe, methods=["POST"]),
     Route("/_taskdesk/master", master),
     Route("/_taskdesk/focus", focus),
+    Route("/_taskdesk/usage", usage),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
