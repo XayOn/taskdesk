@@ -80,22 +80,7 @@
   iframe { display: block; border: 0; width: 100%; height: 100%; min-height: 0; background: #000; }
   #terminal { grid-area: 1 / 1; }
   #side { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #0f131c; }
-  #tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid #222838; font-size: 12px; white-space: nowrap; }
-  #tabs button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #2f3b57; background: transparent; color: #9ca3af; font-size: 12px; }
-  #tabs [aria-selected="true"] { border-color: #3b82f6; background: #1e2a44; color: #e5e7eb; }
-  #count { margin-left: auto; color: #9ca3af; }
   #graph { flex: 1; }
-  #taskview { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; min-height: 0; }
-  #taskview article { padding: 12px; border-radius: 12px; border: 1px solid #2f3b57; background: #151b2b; }
-  #taskview ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  #taskview li button { display: flex; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; color: #9ca3af; }
-  #taskview li button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #taskview li button:hover span { text-decoration: underline; }
-  #taskview .ok { color: #86efac; }
-  #taskview .unseen { color: #fcd34d; }
-  #taskview .issue { color: #fca5a5; }
-  #taskview p { margin: 0; font-size: 12px; color: #9ca3af; }
-  #taskview p.out { color: #f59e0b; }
   #chat { position: relative; grid-area: 2 / 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; background: #0f131c; }
   #actions { position: absolute; top: 8px; right: 16px; z-index: 4; padding: 2px 8px; border: 0; border-radius: 6px; background: #151b2b; color: #9ca3af; font-size: 12px; }
   #run { display: none; }
@@ -121,6 +106,7 @@
   <span id="title"></span>
   <span id="phase"></span>
   <button id="resume" class="text" hidden>Reanudar en Run</button>
+  <button id="changes" class="text" hidden title="Abre los cambios en el editor y los resalta en el grafo">Cambios</button>
   <span id="alert"></span>
   <span id="state"></span>
   <div id="callbar" role="group" aria-label="Llamada con esta sesión" hidden>
@@ -147,14 +133,7 @@
   <iframe id="terminal"></iframe>
   <section id="chat" aria-label="Chat"><div id="ask" hidden><p></p><article></article><div></div></div><button id="actions" hidden></button><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
   <section id="side" aria-label="Grafo">
-    <div id="tabs" role="tablist" aria-label="Vista del grafo">
-      <button id="tab-task" role="tab" aria-selected="true">Tarea</button>
-      <button id="tab-graph" role="tab" aria-selected="false">Arquitectura</button>
-      <span id="count"></span>
-      <button id="changes" hidden title="Abre los cambios en el editor y los resalta en el grafo">Cambios</button>
-    </div>
-    <div id="taskview"></div>
-    <iframe id="graph" hidden></iframe>
+    <iframe id="graph"></iframe>
   </section>
 </main>
 <script>
@@ -272,17 +251,14 @@ async function load() {
   }, delay));
   $("changes").hidden = $("gestures").hidden = !current;
   $("changes").onclick = async () => {
-    $("tab-graph").click();
     const answer = await fetch(`/_taskdesk/changes/${id}`, { method: "POST" });
     const changed = answer.ok && await answer.json();
     $("alert").textContent = changed ? `${changed.changed.length} ficheros cambiados, ${changed.highlighted} nodos resaltados` : `Cambios falló: ${answer.status}`;
   };
-  if (current) review();
   clearInterval(watch);
   watch = setInterval(async () => {
     const { tasks: open } = await sidebar();
-    if (open.has(id) !== Boolean(current)) { load(); return; }
-    if (current && !$("taskview").hidden) review();
+    if (open.has(id) !== Boolean(current)) load();
   }, 5000);
   runId = runs.find((r) => r.sessionId === id)?.id;
   if (!runId) {
@@ -301,46 +277,6 @@ async function load() {
   embed(id);
   connect();
 }
-
-const LEVELS = { issue: 0, unseen: 1, ok: 2 };
-const review = async () => {
-  const answer = await fetch(`/_taskdesk/review/${shown}`);
-  if (!answer.ok) { $("taskview").textContent = `No hay datos de la tarea: ${answer.status}`; return; }
-  const { files, unplanned } = await answer.json();
-  $("count").textContent = `${files.length} ficheros · ${files.reduce((n, f) => n + f.hunks.length, 0)} cambios`;
-  const cards = files.map(({ file, hunks, marks }) => {
-    const items = [...marks.map(([line, level, why = ""]) => ({ line: Number(line), level, text: why })),
-      ...hunks.filter(([from, to]) => !marks.some(([line]) => line >= from && line <= to)).map(([from, to]) => ({ line: from, level: "", text: to > from ? `hasta L${to}, sin revisar` : "sin revisar" }))];
-    items.sort((a, b) => a.line - b.line);
-    const article = document.createElement("article");
-    const head = document.createElement("div");
-    head.append(Object.assign(document.createElement("strong"), { textContent: file.split("/").pop(), title: file }));
-    const list = document.createElement("ul");
-    list.append(...items.map((item) => {
-      const button = Object.assign(document.createElement("button"), { className: item.level, title: item.text,
-        onclick: () => fetch(`/_taskdesk/open/${shown}?file=${encodeURIComponent(file)}&line=${item.line}`, { method: "POST" }) });
-      button.append("●", Object.assign(document.createElement("span"), { textContent: `L${item.line} · ${item.text}` }));
-      const li = document.createElement("li");
-      li.append(button);
-      return li;
-    }));
-    article.append(head, list);
-    article.worst = Math.min(3, ...items.map((i) => LEVELS[i.level] ?? 3));
-    return article;
-  });
-  cards.sort((a, b) => a.worst - b.worst);
-  const outside = Object.assign(document.createElement("p"), { className: "out", textContent: "Fuera del plan: " });
-  outside.append(...unplanned.flatMap((f, i) => [i ? ", " : "", Object.assign(document.createElement("span"), { textContent: f.split("/").pop(), title: f })]));
-  $("taskview").replaceChildren(...cards, ...(unplanned.length ? [outside] : []),
-    ...(files.length ? [] : [Object.assign(document.createElement("p"), { textContent: "Sin cambios todavía." })]));
-};
-
-for (const tab of document.querySelectorAll("#tabs [role=tab]")) tab.onclick = () => {
-  for (const other of document.querySelectorAll("#tabs [role=tab]")) other.setAttribute("aria-selected", String(other === tab));
-  $("taskview").hidden = tab.id !== "tab-task";
-  $("graph").hidden = tab.id === "tab-task";
-  if (tab.id === "tab-task") review();
-};
 
 const QUIET = `html.quiet .rounded-md.border:has(> button > :is(.lucide-wrench, .lucide-circle-check, .lucide-circle-x)),
   html.quiet .space-y-3 > .space-y-2:has(> .rounded-md > button > :is(.lucide-circle-check, .lucide-circle-x)),

@@ -78,17 +78,6 @@ class Tasks:
                 **({"unplanned": [f for f in changed if f not in planned],
                     "untouched": sorted(planned - set(changed))} if planned else {})}
 
-    def review(self, number: str) -> dict:
-        workspace = self.find(number)
-        files: dict[str, dict] = {}
-        for path, start, end in workspace.hunks():
-            files.setdefault(path, {"file": path, "hunks": [], "marks": []})["hunks"].append([start, end])
-        for path, entry in files.items():
-            tsv = workspace.review / f"{path}.tsv"
-            entry["marks"] = [line.split("\t", 2) for line in tsv.read_text().splitlines() if "\t" in line] if tsv.exists() else []
-        planned = workspace.planned
-        return {"files": list(files.values()), "unplanned": [f for f in files if planned and f not in planned]}
-
     def check(self, number: str) -> list[dict]:
         workspace = self.find(number)
         scripts = [["uv", "run", "python", str(s)] for s in sorted((workspace.path / "scripts").glob("check_*.py"))]

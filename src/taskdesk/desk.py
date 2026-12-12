@@ -64,18 +64,6 @@ async def changes(request: Request) -> JSONResponse:
     return JSONResponse(await asyncio.to_thread(Tasks(Path(entry["worktree"])).changes, entry["task"]))
 
 
-async def review(request: Request) -> JSONResponse:
-    entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
-    return JSONResponse(await asyncio.to_thread(Tasks(Path(entry["worktree"])).review, entry["task"]))
-
-
-def open_file(request: Request) -> Response:
-    entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
-    workspace = Workspace.of(Path(entry["worktree"]))
-    Editor(workspace).open(workspace.path / request.query_params["file"], int(request.query_params["line"]))
-    return Response(status_code=204)
-
-
 async def step(request: Request) -> Response:
     entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
     Editor(Workspace.of(Path(entry["worktree"]))).step(int(request.path_params["direction"]), "buffer" in request.query_params)
@@ -168,8 +156,6 @@ app = Starlette(routes=[
     Route("/_taskdesk/ask/{session}", pending, methods=["GET", "POST"]),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
-    Route("/_taskdesk/review/{session}", review),
-    Route("/_taskdesk/open/{session}", open_file, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),

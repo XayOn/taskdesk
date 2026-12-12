@@ -13,6 +13,7 @@ VIEWER = Path(os.environ.get(
     "TASKDESK_UA_VIEWER",
     Path.home() / "devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs",
 ))
+LEVELS = ["issue", "unseen", "ok"]
 
 
 class Viewer:
@@ -83,10 +84,23 @@ class Viewer:
             return 0
         hunks = self.workspace.hunks()
         files = {h[0] for h in hunks} | {moved_to}
-        ids = [n["id"] for n in json.loads(self.graph.read_text())["nodes"] if n.get("filePath") in files and (
+        nodes = json.loads(self.graph.read_text())["nodes"]
+        ids = [n["id"] for n in nodes if n.get("filePath") in files and (
             n["type"] == "file" or any(p == n["filePath"] and s <= n.get("lineRange", [0, -1])[1] and e >= n.get("lineRange", [0, -1])[0]
                                        for p, s, e in hunks))]
-        self.send(info, {"type": "highlight", "focus": True, "nodeIds": ids})
+        file_ids = {n["filePath"]: n["id"] for n in nodes if n["type"] == "file"}
+        marks: dict[str, list[list[str]]] = {}
+        changes: dict[str, list[dict]] = {}
+        outside: dict[str, list[dict]] = {}
+        for path, start, end in hunks:
+            if path not in marks:
+                tsv = self.workspace.review / f"{path}.tsv"
+                marks[path] = [line.split("\t", 2) for line in tsv.read_text().splitlines() if "\t" in line] if tsv.exists() else []
+            found = sorted((m for m in marks[path] if start <= int(m[0]) <= end), key=lambda m: LEVELS.index(m[1]))
+            hunk = {"line": start, "count": end - start + 1, "level": found[0][1] if found else "none",
+                    "why": "; ".join(m[2] for m in found if len(m) > 2)}
+            (changes.setdefault(file_ids[path], []) if path in file_ids else outside.setdefault(path, [])).append(hunk)
+        self.send(info, {"type": "highlight", "focus": True, "nodeIds": ids, "changes": changes, "outside": outside})
         if moved_to:
             self.send(info, {"type": "move_to", "nodeId": f"file:{moved_to}"})
         return len(ids)
