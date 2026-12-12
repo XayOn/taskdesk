@@ -259,12 +259,14 @@ const call = {
       .replace(/https?:\/\/\S+/g, "enlace").replace(/[*_#>|~-]+/g, " ").replace(/\s+/g, " ").trim();
     const utterance = new SpeechSynthesisUtterance(plain);
     utterance.lang = "es-ES";
+    const spanish = speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang) && !/mbrola/i.test(v.name));
+    utterance.voice = spanish.find((v) => /^es[-_]es$/i.test(v.lang) && !/\+/.test(v.name)) || spanish[0] || null;
     utterance.rate = Number($("rate").value);
     utterance.onerror = (event) => note(`La voz falló: ${event.error}`, "note");
     this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
     let started = false;
     utterance.onstart = () => { started = true; };
-    setTimeout(() => started || note(`La voz no arranca (${speechSynthesis.getVoices().length} voces): cierra Chrome del todo y vuelve a abrirlo`, "note"), 3000);
+    setTimeout(() => started || note(`La voz no arranca con «${utterance.voice?.name || "ninguna"}» (${spanish.length} voces en español)`, "note"), 3000);
     speechSynthesis.resume();
     speechSynthesis.speak(utterance);
   },
