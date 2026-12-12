@@ -260,7 +260,7 @@ const call = {
     const utterance = new SpeechSynthesisUtterance(plain);
     utterance.lang = "es-ES";
     const spanish = speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang) && !/mbrola/i.test(v.name));
-    utterance.voice = spanish.find((v) => /^es[-_]es$/i.test(v.lang) && !/\+/.test(v.name)) || spanish[0] || null;
+    utterance.voice = spanish.find((v) => /piper|davefx/i.test(v.name)) || spanish.find((v) => /^es[-_]es$/i.test(v.lang) && !/\+/.test(v.name)) || spanish[0] || null;
     utterance.rate = Number($("rate").value);
     utterance.onerror = (event) => note(`La voz falló: ${event.error}`, "note");
     this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
