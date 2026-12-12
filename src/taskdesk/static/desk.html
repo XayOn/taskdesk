@@ -266,7 +266,7 @@ const call = {
     this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
     let started = false;
     utterance.onstart = () => { started = true; };
-    setTimeout(() => started || note(`La voz no arranca con «${utterance.voice?.name || "ninguna"}» (${spanish.length} voces en español)`, "note"), 3000);
+    setTimeout(() => started || note(`La voz no arranca con «${utterance.voice?.name || "ninguna"}» (${spanish.length} voces en español)`, "note"), 8000);
     speechSynthesis.resume();
     speechSynthesis.speak(utterance);
   },
