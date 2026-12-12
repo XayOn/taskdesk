@@ -106,8 +106,10 @@ ahora revisión").
    base, not the implementer's reasoning. Run `ponytail:ponytail-review` on it
    and **apply** its cuts: delete, inline, reuse, no new abstractions, keep
    behaviour. Check the repo's CLAUDE.md rules. No tests. Update the notes of
-   files it touches. Commit `refactor(scope): simplify`. Return what it cut (or
-   "nada que recortar").
+   files it touches. Commit `refactor(scope): simplify`. Then run the
+   `taskdesk:review` skill on the final diff, which leaves each hunk's
+   coverage for nvim's gutter. Return what it cut (or "nada que recortar") and
+   the `issue` hunks.
 3. **Checks.** The check command above, yourself, in the background. Failures:
    new round at step 1 with their `tail`.
 
