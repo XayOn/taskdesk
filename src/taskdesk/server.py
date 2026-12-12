@@ -107,7 +107,8 @@ def agent_show(session: str) -> str:
 
 
 @mcp.tool(description="Ask the user a closed question on their desk, as buttons and by voice («la primera»), and wait "
-                      "for the answer. Use it wherever AskUserQuestion is not available. 2-4 options of 3-5 words each, read "
+                      "for the answer. Use it wherever AskUserQuestion is not available. The card shows only the question: "
+                      "write whatever it is about (a plan, a diff) in your reply before calling. 2-4 options of 3-5 words each, read "
                       "aloud on a call, so no detail in them. Recommended option first. "
                       "Returns the chosen option, or the user's own words.")
 async def ask(question: str, options: list[str]) -> str:

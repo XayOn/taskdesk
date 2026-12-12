@@ -79,7 +79,9 @@ Targets = the places from **Where**, as paths (`plan=true` keeps them as the
 plan the changes are later compared with). `missing` for new code: highlight
 the file instead. Say how many were found.
 
-Ask with AskUserQuestion "¿Empiezo con este plan?": "Sí, empieza"
+The plan of step 2 must already be written in your reply, in full, before this
+question: the dialog shows only the question. Ask with AskUserQuestion (or
+taskdesk's `ask`) "¿Empiezo con este plan?": "Sí, empieza"
 (Recommended) / "Cambia el plan" / "Para". Only "Sí" goes on. From here the
 flow runs by itself up to the next question: never ask the user to launch a
 review.
