@@ -47,7 +47,7 @@ class Editor:
             time.sleep(0.1)
         names = [str(f).replace(" ", "\\ ") for f in files]
         keys = (f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:cclose | {''.join(f'silent! badd {n} | ' for n in names)}drop {names[0]}"
-                " | silent! lua pcall(DiffFold, true); pcall(ChangeComments, true); pcall(ChangeNotes, true)<CR>")
+                " | silent! lua pcall(DiffFold, true); pcall(ChangeComments, true)<CR>")
         subprocess.run(["nvim", "--server", str(socket), "--remote-send", keys], capture_output=True, check=False)
 
     def step(self, direction: int, buffer: bool = False) -> None:
