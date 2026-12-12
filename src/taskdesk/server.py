@@ -60,14 +60,19 @@ def task_changes(number: str, repo: str | None = None) -> dict:
 
 
 @mcp.tool(description="Highlight places in the task dashboard and move to the first. Each item: path, path:function "
-                      "or node id. `related`: their direct callers. `plan`: these targets are the approved plan, "
-                      f"kept to compare with what gets changed. Returns found and missing items. {REPO}")
+                      "or node id. `related`: their direct callers. `plan`: these targets are the proposed plan: their "
+                      "files open in the task's nvim, and they are kept to compare with what gets changed. Returns "
+                      f"found and missing items. {REPO}")
 def task_highlight(number: str, targets: list[str], related: list[str] | None = None, plan: bool = False,
                    repo: str | None = None) -> dict:
     workspace = tasks(repo).find(number)
+    found = Viewer(workspace).highlight(targets, related or [])
     if plan:
         workspace.plan.write_text(json.dumps(targets))
-    return Viewer(workspace).highlight(targets, related or [])
+        files = [workspace.path / t.split(":")[0] for t in targets]
+        for file in [f for f in files if f.is_file()][::-1]:
+            Editor(workspace).open(file)
+    return found
 
 
 @mcp.tool(description=f"Open a file (relative to the task worktree) in the task's nvim, at `line` if given. {REPO}")

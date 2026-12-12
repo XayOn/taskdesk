@@ -74,6 +74,6 @@ class Editor:
         if "TMUX_PANE" in os.environ and self.workspace.task:
             subprocess.run(["tmux", "rename-window", "-t", os.environ["TMUX_PANE"], f"claude - {self.workspace.task}"], check=False)
         jump = f" | {line}" if line else ""
-        keys = (f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:checktime | drop {str(file).replace(' ', '\\ ')}{jump}"
+        keys = (f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:set shortmess+=A | checktime | drop {str(file).replace(' ', '\\ ')}{jump}"
                 " | silent! lua pcall(DiffFold, true); pcall(ChangeComments, true)<CR>")
         subprocess.run(["nvim", "--server", str(socket), "--remote-send", keys], capture_output=True, check=False)
