@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -49,15 +50,22 @@ def task_done(number: str, repo: str | None = None) -> dict:
 
 
 @mcp.tool(description="Show the task's changes: highlight every changed node in its dashboard and open the first changed "
-                      f"file in its nvim with the diff folded. Use when the user asks to see the diff or the changes. {REPO}")
+                      "file in its nvim with the diff folded. Use when the user asks to see the diff or the changes. "
+                      "`unplanned`: changed files outside the approved plan; `untouched`: planned files not changed. "
+                      f"{REPO}")
 def task_changes(number: str, repo: str | None = None) -> dict:
     return tasks(repo).changes(number)
 
 
 @mcp.tool(description="Highlight places in the task dashboard and move to the first. Each item: path, path:function "
-                      f"or node id. `related`: their direct callers. Returns found and missing items. {REPO}")
-def task_highlight(number: str, targets: list[str], related: list[str] | None = None, repo: str | None = None) -> dict:
-    return Viewer(tasks(repo).find(number)).highlight(targets, related or [])
+                      "or node id. `related`: their direct callers. `plan`: these targets are the approved plan, "
+                      f"kept to compare with what gets changed. Returns found and missing items. {REPO}")
+def task_highlight(number: str, targets: list[str], related: list[str] | None = None, plan: bool = False,
+                   repo: str | None = None) -> dict:
+    workspace = tasks(repo).find(number)
+    if plan:
+        workspace.plan.write_text(json.dumps(targets))
+    return Viewer(workspace).highlight(targets, related or [])
 
 
 @mcp.tool(description=f"Open a file (relative to the task worktree) in the task's nvim, at `line` if given. {REPO}")

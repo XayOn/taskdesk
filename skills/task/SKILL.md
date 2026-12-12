@@ -74,52 +74,67 @@ Reply with:
 
 ## 3. Show where
 
-`task_highlight(N, targets=[<file or file:function>...], related=[<direct callers>...])`.
-Targets = the places from **Where**. `missing` for new code: highlight the file
-instead. Say how many were found.
+`task_highlight(N, targets=[<file or file:function>...], related=[<direct callers>...], plan=true)`.
+Targets = the places from **Where**, as paths (`plan=true` keeps them as the
+plan the changes are later compared with). `missing` for new code: highlight
+the file instead. Say how many were found.
 
 Ask with AskUserQuestion "¿Empiezo con este plan?": "Sí, empieza"
-(Recommended) / "Cambia el plan" / "Para". Only "Sí" goes on.
+(Recommended) / "Cambia el plan" / "Para". Only "Sí" goes on. From here the
+flow runs by itself up to the next question: never ask the user to launch a
+review.
 
 ## 4. Work: subagent rounds
 
-You (the lead) don't edit code and never block. Rounds of three steps in order;
-each subagent (Agent tool, `general-purpose`) runs in the background and you
-start the next step when its notification arrives, talking to the user
-meanwhile. Each brief is self-contained: `$WT`, issue number + one-line task,
-the approved **Where**, base = `base` from `task_resume`, the three-tools rule
-above, the codebase-memory project name of `$WT` (code is read with it, Read
-or Grep; Bash reads of code are blocked by a hook), and the steps below.
-Restate the round to the user between agents ("Ronda 1: implementación hecha,
-ahora revisión").
+You (the lead) don't edit code and never block. Each subagent (Agent tool) runs
+in the background; start the next stage when the notifications of the one
+before have all arrived, talking to the user meanwhile. Each brief is
+self-contained: `$WT`, issue number + one-line task, the approved **Where**,
+base = `base` from `task_resume`, the three-tools rule above, the
+codebase-memory project name of `$WT` (code is read with it, Read or Grep; Bash
+reads of code are blocked by a hook), and its stage below. Restate the round to
+the user between stages ("Ronda 1: implementación hecha, ahora simplificación").
 
-1. **Implement.** Make the change in `$WT` with Edit/Write, per the repo's
-   CLAUDE.md and "MENOS ES MÁS". Write or update the tests it needs but **run
-   no test, linter or type checker**. Before editing a different function call
-   `task_highlight(N, [<file:function>])`. After each edit the hook asks for
-   the file's change note: write it. Commit per isolated change with git MCP
-   `git_add` + `git_commit`, `type(scope): description`, no
-   Co-authored-by/Generated/Claude-Session lines. Round 2+: add the failure
-   report from step 3 and "fix exactly this". Return: commits, files, one line
-   per change.
-2. **Review (ponytail).** Fresh agent, sees only git MCP `git_diff` against the
-   base, not the implementer's reasoning. Run `ponytail:ponytail-review` on it
+1. **Implement** (`general-purpose`). Make the change in `$WT` with
+   Edit/Write, per the repo's CLAUDE.md and "MENOS ES MÁS". Write or update the
+   tests it needs but **run no test, linter or type checker**. Before editing a
+   different function call `task_highlight(N, [<file:function>])`. After each
+   edit the hook asks for the file's change note: write it. Commit per isolated
+   change with git MCP `git_add` + `git_commit`, `type(scope): description`, no
+   Co-authored-by/Generated/Claude-Session lines. Round 2+: add what stage 4
+   asked to fix and "fix exactly this". Return: commits, files, one line per
+   change.
+2. **Simplify** (`general-purpose`, fresh, sees only git MCP `git_diff` against
+   the base, not the implementer's reasoning). Run `ponytail:ponytail-review`
    and **apply** its cuts: delete, inline, reuse, no new abstractions, keep
-   behaviour. Check the repo's CLAUDE.md rules. No tests. Update the notes of
-   files it touches. Commit `refactor(scope): simplify`. Then run the
-   `taskdesk:review` skill on the final diff, which leaves each hunk's
-   coverage for nvim's gutter. Return what it cut (or "nada que recortar") and
-   the `issue` hunks.
-3. **Checks.** The check command above, yourself, in the background. Failures:
-   new round at step 1 with their `tail`.
+   behaviour. No tests. Update the notes of files it touches. Commit
+   `refactor(scope): simplify`. Return what it cut (or "nada que recortar").
+3. **Review, all at once** on the final diff; none of them edits code:
+   - **Rules**: the repo's reviewer agent if it has one (`stt-reviewer` in
+     stt), otherwise `general-purpose` with the repo's CLAUDE.md. It writes
+     every broken rule to `<git-dir>/ua-rules/<path>.tsv`, one line
+     `<line>\tissue\t<rule broken, in a few words>`, replacing the file whole,
+     and an empty file for a changed file with none.
+   - **Coverage**: `general-purpose` running the `taskdesk:review` skill.
+   - **Checks**: the check command above, yourself, in the background.
+   - **Plan**: `task_changes(N)` yourself; its `unplanned` and `untouched` are
+     the deviation from the plan.
+4. **Only if something is flagged** (a rule `issue`, a coverage `issue` or
+   `unseen`, a failing check, or a deviation): nvim and the graph are already
+   on the changes, and `Espacio r`, «siguiente» or a gesture now walk only the
+   flagged hunks. Say in one line how many there are of each kind and ask with
+   AskUserQuestion "¿Qué hago con lo marcado?": "Arregla lo rojo"
+   (Recommended) / "Está bien así" / "Para". The user may also answer by voice
+   with the cursor on a hunk ("esto fuera"). Fixes go to a new round at stage 1
+   with the list. Nothing flagged: skip straight to the PR question.
 
-On green, ask with AskUserQuestion "¿Subo la PR?": "Sí, draft" (Recommended) /
+Ask with AskUserQuestion "¿Subo la PR?": "Sí, draft" (Recommended) /
 "Sí, lista para review" / "Aún no". On yes: `task_push(N)` (auth fails: tell
 the user to run `gh auth setup-git` once, don't work around it), then GitHub
 MCP `create_pull_request` (draft or not, base staging, conventional title,
 body = only the issue link).
 
-Max 3 rounds. Still failing: show the failures and ask with AskUserQuestion
+Max 3 rounds. Still flagged: show what is left and ask with AskUserQuestion
 ("Otra ronda" / "Lo miro yo" / "Para"). Done: one line of what now works + the
 PR URL.
 

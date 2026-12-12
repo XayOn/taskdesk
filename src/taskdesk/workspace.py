@@ -68,6 +68,10 @@ class Workspace:
         return RUNTIME / f"ua-viewer-{hashlib.sha1(str(self.path).encode()).hexdigest()[:12]}.json"
 
     @property
+    def plan(self) -> Path:
+        return Path(git(self.path, "rev-parse", "--absolute-git-dir")) / "ua-plan.json"
+
+    @property
     def base(self) -> str:
         return git(self.path, "merge-base", "HEAD", base_ref(self.path))
 
