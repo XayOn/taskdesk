@@ -15,7 +15,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
 from taskdesk.viewer import Viewer
-from taskdesk.workspace import ASKS, FOCUS, MONITOR, REGISTRY, ROOT, Workspace
+from taskdesk.workspace import ASKS, FOCUS, MONITOR, REGISTRY, ROOT, TaskError, Workspace
 
 MASTER = REGISTRY.parent / "master"
 USAGE = REGISTRY.parent / "usage.json"
@@ -36,6 +36,12 @@ client = httpx.AsyncClient(timeout=120)
 
 async def sessions(_: Request) -> JSONResponse:
     entries = [json.loads(p.read_text()) for p in sorted(REGISTRY.glob("*.json"), key=lambda p: -p.stat().st_mtime)]
+    entries = [e for e in entries if Path(e["worktree"]).is_dir()]
+    for entry in entries:
+        try:
+            entry["ua_url"] = await asyncio.to_thread(Viewer(Workspace.of(Path(entry["worktree"]))).open)
+        except TaskError as error:
+            entry["ua_url"], entry["ua_error"] = None, str(error)
     return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT),
                          "master": MASTER.read_text() if MASTER.exists() else None})
 
