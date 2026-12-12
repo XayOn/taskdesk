@@ -7,7 +7,7 @@
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 260px 1fr; background: #0d1017; color: #e5e7eb; font: 14px Inter, system-ui, sans-serif; }
+  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 200px minmax(0, 1fr); background: #0d1017; color: #e5e7eb; font: 14px Inter, system-ui, sans-serif; }
   button { font: inherit; color: inherit; cursor: pointer; }
   header { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #222838; min-width: 0; }
   #task { font-size: 15px; white-space: nowrap; }
@@ -49,6 +49,17 @@
   #cards a[aria-current] { background: #1e2a44; border-color: #3b82f6; color: #e5e7eb; }
   #new { flex-shrink: 0; height: 40px; border-radius: 10px; border: 1px dashed #2f3b57; background: transparent; color: #93c5fd; }
   #monitor { padding: 4px 8px; font-size: 12px; color: #9ca3af; text-decoration: none; }
+  #fold { align-self: flex-end; width: 28px; height: 28px; padding: 0; border-radius: 8px; border: 1px solid #2f3b57; background: transparent; color: #9ca3af; }
+  #cards a i { display: none; width: 10px; height: 10px; border-radius: 50%; background: #4b5563; }
+  #cards a.wait i { background: #f59e0b; }
+  #cards a.work i { background: #3b82f6; }
+  body.folded { grid-template-columns: 44px minmax(0, 1fr); }
+  body.folded nav { padding: 12px 4px; align-items: center; }
+  body.folded #fold { align-self: center; }
+  body.folded #cards { align-items: center; }
+  body.folded #cards :is(h2, b, span), body.folded #new, body.folded #monitor { display: none; }
+  body.folded #cards a { padding: 8px; }
+  body.folded #cards a i { display: block; }
   #ask { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 5; max-height: 85%; overflow: auto; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #3b82f6; box-shadow: 0 8px 24px #0007; }
   #ask article { margin: 0 0 12px; max-height: 40vh; overflow: auto; flex-shrink: 1; font: 13px/1.5 Inter, system-ui; color: #cbd5e1; }
   #ask article:empty { display: none; }
@@ -65,7 +76,7 @@
   #ask button b { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: #2a3550; color: #93c5fd; font-size: 12px; }
   #ask button:first-child { border-color: #3b82f6; background: #1e2a44; }
   #ask button:first-child::after { content: "recomendada"; margin-left: auto; font-size: 11px; color: #93c5fd; }
-  main { display: grid; grid-template: 60fr 40fr / min(1010px, 70vw) 1fr; gap: 1px; min-height: 0; min-width: 0; background: #222838; }
+  main { display: grid; grid-template: 60fr 40fr / 760px minmax(0, 1fr); gap: 1px; min-height: 0; min-width: 0; background: #222838; }
   iframe { display: block; border: 0; width: 100%; height: 100%; min-height: 0; background: #000; }
   #terminal { grid-area: 1 / 1; }
   #side { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #0f131c; }
@@ -127,6 +138,7 @@
   <span id="usage"><i id="five_hour">5h</i><i id="seven_day">7d</i></span>
 </header>
 <nav aria-label="Sesiones">
+  <button id="fold" aria-label="Plegar sesiones" title="Plegar sesiones">«</button>
   <div id="cards"></div>
   <button id="new">Nueva tarea</button>
   <a id="monitor" href="/">← Monitor</a>
@@ -228,9 +240,9 @@ async function sidebar() {
   labels = new Map(cards.map((c) => [c.id, c.title]));
   $("cards").replaceChildren(...[["wait", "Te esperan"], ["work", "Trabajando"], ["done", "Terminadas hoy"]].flatMap(([group, heading]) =>
     groups[group].length ? [Object.assign(document.createElement("h2"), { textContent: heading }), ...groups[group].map((c) => {
-      const a = Object.assign(document.createElement("a"), { href: c.id === desk.master ? "/_taskdesk/master" : `?session=${c.id}`, className: c.group, title: c.sub });
+      const a = Object.assign(document.createElement("a"), { href: c.id === desk.master ? "/_taskdesk/master" : `?session=${c.id}`, className: c.group, title: `${c.title}\n${c.sub}` });
       if (c.id === shown) a.setAttribute("aria-current", "page");
-      a.append(Object.assign(document.createElement("b"), { textContent: c.title }), Object.assign(document.createElement("span"), { textContent: c.sub }));
+      a.append(document.createElement("i"), Object.assign(document.createElement("b"), { textContent: c.title }), Object.assign(document.createElement("span"), { textContent: c.sub }));
       return a;
     })] : []));
   const current = cards.find((c) => c.id === shown);
@@ -615,6 +627,13 @@ const dial = async (toMaster) => {
   call.deaf = false;
   paint();
 };
+$("fold").onclick = () => {
+  const folded = document.body.classList.toggle("folded");
+  localStorage.setItem("taskdesk-folded", folded ? "1" : "0");
+  $("fold").textContent = folded ? "»" : "«";
+  $("fold").title = $("fold").ariaLabel = folded ? "Desplegar sesiones" : "Plegar sesiones";
+};
+if (localStorage.getItem("taskdesk-folded") === "1") $("fold").onclick();
 $("away").classList.toggle("on", localStorage.getItem("taskdesk-away") === "1");
 $("away").onclick = () => localStorage.setItem("taskdesk-away", $("away").classList.toggle("on") ? "1" : "0");
 $("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
