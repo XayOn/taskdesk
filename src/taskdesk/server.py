@@ -107,16 +107,16 @@ def agent_show(session: str) -> str:
 
 
 @mcp.tool(description="Ask the user a closed question on their desk, as buttons and by voice («la primera»), and wait "
-                      "for the answer. Use it wherever AskUserQuestion is not available. The card shows only the question: "
-                      "write whatever it is about (a plan, a diff) in your reply before calling. 2-4 options of 3-5 words each, read "
+                      "for the answer. Use it wherever AskUserQuestion is not available. Put what the question is about "
+                      "(the plan, the findings) in `detail`, as markdown: the card shows it above the options. 2-4 options of 3-5 words each, read "
                       "aloud on a call, so no detail in them. Recommended option first. "
                       "Returns the chosen option, or the user's own words.")
-async def ask(question: str, options: list[str]) -> str:
+async def ask(question: str, options: list[str], detail: str = "") -> str:
     pending = ASKS / f"{os.environ['CLAUDE_CODE_SESSION_ID']}.json"
     answer = pending.with_suffix(".answer")
     ASKS.mkdir(parents=True, exist_ok=True)
     answer.unlink(missing_ok=True)
-    pending.write_text(json.dumps({"question": question, "options": options}))
+    pending.write_text(json.dumps({"question": question, "options": options, "detail": detail}))
     while not answer.exists():
         await asyncio.sleep(0.5)
     pending.unlink(missing_ok=True)
