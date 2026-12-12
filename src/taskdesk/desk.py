@@ -15,7 +15,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
 from taskdesk.viewer import Viewer
-from taskdesk.workspace import FOCUS, MONITOR, REGISTRY, ROOT, Workspace
+from taskdesk.workspace import ASKS, FOCUS, MONITOR, REGISTRY, ROOT, Workspace
 
 MASTER = REGISTRY.parent / "master"
 USAGE = REGISTRY.parent / "usage.json"
@@ -57,6 +57,14 @@ async def step(request: Request) -> Response:
     entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
     Editor(Workspace.of(Path(entry["worktree"]))).step(int(request.path_params["direction"]))
     return Response(status_code=204)
+
+
+async def pending(request: Request) -> Response:
+    question = ASKS / f"{request.path_params['session']}.json"
+    if request.method == "POST":
+        question.with_suffix(".answer").write_text((await request.json())["answer"])
+        return Response(status_code=204)
+    return JSONResponse(json.loads(question.read_text()) if question.exists() else {})
 
 
 def cursor(request: Request) -> JSONResponse:
@@ -134,6 +142,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/usage", usage),
     Route("/_taskdesk/follow", follow),
     Route("/_taskdesk/cursor/{session}", cursor),
+    Route("/_taskdesk/ask/{session}", pending, methods=["GET", "POST"]),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,

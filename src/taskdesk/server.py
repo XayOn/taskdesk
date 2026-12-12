@@ -1,4 +1,6 @@
+import asyncio
 import json
+import os
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -7,7 +9,7 @@ from taskdesk.agents import Agents
 from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
 from taskdesk.viewer import Viewer
-from taskdesk.workspace import ROOT
+from taskdesk.workspace import ASKS, ROOT
 
 mcp = FastMCP("taskdesk", instructions=(
     "Task workspaces: one git worktree per task number, with its own tmux session (nvim) and Understand Anything "
@@ -97,6 +99,23 @@ def agent_say(run: str, text: str) -> str:
 def agent_show(session: str) -> str:
     Agents().show(session)
     return "shown"
+
+
+@mcp.tool(description="Ask the user a closed question on their desk, as buttons and by voice («la primera»), and wait "
+                      "for the answer. Use it wherever AskUserQuestion is not available. Recommended option first. "
+                      "Returns the chosen option, or the user's own words.")
+async def ask(question: str, options: list[str]) -> str:
+    pending = ASKS / f"{os.environ['CLAUDE_CODE_SESSION_ID']}.json"
+    answer = pending.with_suffix(".answer")
+    ASKS.mkdir(parents=True, exist_ok=True)
+    answer.unlink(missing_ok=True)
+    pending.write_text(json.dumps({"question": question, "options": options}))
+    while not answer.exists():
+        await asyncio.sleep(0.5)
+    pending.unlink(missing_ok=True)
+    chosen = answer.read_text()
+    answer.unlink()
+    return chosen
 
 
 @mcp.tool(description="The last `last` things the agent session with run id `run` said, oldest first.")

@@ -11,6 +11,10 @@
   header button.on { background: #b91c1c; border-color: #ef4444; }
   #rate { width: 90px; vertical-align: middle; }
   #alert { margin-left: auto; color: #fbbf24; }
+  #ask { padding: 10px 12px; background: #1e2433; border-bottom: 1px solid #3b82f6; }
+  #ask p { margin: 0 0 8px; font-weight: 600; }
+  #ask div { display: flex; flex-wrap: wrap; gap: 6px; }
+  #ask button:first-child { background: #2563eb; color: #fff; }
   #usage { display: flex; gap: 6px; }
   #usage i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 9px system-ui; color: #9ca3af;
     background: radial-gradient(#161a22 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 1%), #2a2f3a 0); }
@@ -66,13 +70,13 @@
 </header>
 <main>
   <iframe id="terminal"></iframe>
-  <section id="chat"><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
+  <section id="chat"><div id="ask" hidden><p></p><div></div></div><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
   <iframe id="graph"></iframe>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null, watch = null;
+let masterSession = null, runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null, watch = null;
 const boss = () => coordinating || (params.get("master") ? runId : null);
 
 const connect = () => {
@@ -131,6 +135,7 @@ async function load() {
     fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json()),
     fetch("/api/sessions?limit=30").then((r) => r.json())]);
   root = workspaceRoot;
+  masterSession = masterId;
   $("resume").hidden = true;
   $("alert").textContent = "";
   $("chat").classList.remove("embedded");
@@ -331,6 +336,7 @@ const call = {
       const words = text.split(" ").filter((w) => /\p{L}/u.test(w));
       if (!words.length || /amara|subt[ií]tulos|gracias por ver/i.test(text) || this.echoes(words)) return;
       this.hush();
+      if (asked.session) { asked.answer(asked.pick(text)); return; }
       const step = text.toLowerCase().match(/^(siguiente|anterior)( cambio)?[.!]?$/);
       if (step && !$("changes").hidden) {
         stepChange(step[1] === "siguiente" ? 1 : -1);
@@ -352,6 +358,41 @@ const call = {
     $("level").hidden = true;
   },
 };
+
+const ORDINALS = ["primera", "segunda", "tercera", "cuarta"];
+const asked = {
+  session: null, options: [], shown: "",
+  async poll() {
+    for (const session of [$("pick").dataset.shown, coordinating && masterSession].filter(Boolean)) {
+      const pending = await fetch(`/_taskdesk/ask/${session}`).then((r) => r.json());
+      if (!pending.question) continue;
+      const key = session + pending.question;
+      if (key === this.shown) return;
+      [this.session, this.options, this.shown] = [session, pending.options, key];
+      $("ask").querySelector("p").textContent = `❓ ${pending.question}`;
+      $("ask").querySelector("div").replaceChildren(...pending.options.map((o, i) => Object.assign(document.createElement("button"),
+        { textContent: `${i + 1}. ${o}`, onclick: () => this.answer(o) })));
+      $("ask").hidden = false;
+      call.say(`${pending.question} ${pending.options.map((o, i) => `${ORDINALS[i] || i + 1}: ${o}`).join(". ")}`);
+      return;
+    }
+    if (this.session) [this.session, this.shown, $("ask").hidden] = [null, "", true];
+  },
+  pick(text) {
+    const said = text.toLowerCase();
+    const index = ORDINALS.findIndex((o) => said.includes(o));
+    const number = said.match(/\b([1-4])\b/);
+    return this.options[index >= 0 ? index : number ? number[1] - 1 : -1]
+      || this.options.find((o) => said.includes(o.toLowerCase())) || text;
+  },
+  async answer(text) {
+    await fetch(`/_taskdesk/ask/${this.session}`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer: text }) });
+    note(`❓ ${text}`, "user");
+    [this.session, $("ask").hidden] = [null, true];
+  },
+};
+setInterval(() => asked.poll(), 1500);
 
 const stepChange = (dir) => fetch(`/_taskdesk/step/${$("pick").dataset.shown}/${dir}`, { method: "POST" });
 
