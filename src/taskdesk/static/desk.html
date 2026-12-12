@@ -174,10 +174,12 @@ async function load() {
     $("alert").textContent = shown ? `${shown.changed.length} ficheros cambiados, ${shown.highlighted} nodos resaltados` : `Cambios falló: ${answer.status}`;
   };
   clearInterval(watch);
-  watch = current && setInterval(async () => {
+  watch = setInterval(async () => {
     const { sessions: open } = await fetch("/_taskdesk/sessions").then((r) => r.json());
-    if (open.some((s) => s.session_id === id)) return;
+    const isTask = open.some((s) => s.session_id === id);
+    if (isTask === Boolean(current)) return;
     clearInterval(watch);
+    if (isTask) { load(); return; }
     $("terminal").src = $("graph").src = "about:blank";
     document.querySelector("main").classList.add("solo");
   }, 5000);
