@@ -11,9 +11,12 @@
   header button.on { background: #b91c1c; border-color: #ef4444; }
   #rate { width: 90px; vertical-align: middle; }
   #alert { margin-left: auto; color: #fbbf24; }
-  #ask { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 5; max-height: 85%; overflow: auto; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #2f3b57; box-shadow: 0 8px 24px #0007; }
-  #ask pre { margin: 0 0 12px; max-height: 40vh; overflow: auto; white-space: pre-wrap; font: 13px/1.45 system-ui; color: #cbd5e1; }
+  #ask { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 5; max-height: 85%; overflow: auto; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #2f3b57; box-shadow: 0 8px 24px #0007; }
+  #ask pre { margin: 0 0 12px; max-height: 40vh; overflow: auto; flex-shrink: 1; white-space: pre-wrap; font: 13px/1.45 system-ui; color: #cbd5e1; }
   #ask pre:empty { display: none; }
+  #ask.full { top: 8px; max-height: none; overflow: hidden; }
+  #ask.full pre { flex: 1; max-height: none; min-height: 0; }
+  #ask[hidden] { display: none; }
   #ask p { margin: 0 0 12px; font: 600 15px/1.4 system-ui; color: #e5e7eb; }
   #ask div { display: grid; gap: 8px; }
   #ask button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px;
@@ -384,6 +387,7 @@ const asked = {
       [this.session, this.options, this.shown] = [session, pending.options, key];
       $("ask").querySelector("p").textContent = pending.question;
       $("ask").querySelector("pre").textContent = pending.detail || "";
+      $("ask").classList.toggle("full", Boolean(pending.detail));
       $("ask").querySelector("div").replaceChildren(...pending.options.map((o, i) => {
         const button = Object.assign(document.createElement("button"), { onclick: () => this.answer(o) });
         button.append(Object.assign(document.createElement("b"), { textContent: i + 1 }), o);
