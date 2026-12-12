@@ -22,13 +22,13 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     run(main, "push", "-q", "origin", "HEAD:staging")
     run(main, "fetch", "-q")
     monkeypatch.setattr(workspace, "REGISTRY", tmp_path / "registry")
-    monkeypatch.setattr(Tasks, "open_views", lambda self, ws: {"worktree": str(ws.path)})
+    monkeypatch.setattr(Tasks, "open_views", lambda self, ws, title: {"worktree": str(ws.path)})
     return main
 
 
 def test_a_task_is_found_by_its_number_and_named_after_it(repo: Path) -> None:
     tasks = Tasks(repo)
-    started = tasks.start("42", "feat/42-demo")
+    started = tasks.start("42", "feat/42-demo", "Demo")
     found = tasks.find("42")
     assert started["worktree"] == str(found.path)
     assert (found.task, found.tmux, found.nvim_socket.name) == ("42", "demo-42", "nvim-demo-42.sock")
@@ -38,7 +38,7 @@ def test_a_task_is_found_by_its_number_and_named_after_it(repo: Path) -> None:
 
 def test_done_keeps_a_worktree_whose_branch_is_not_on_origin(repo: Path) -> None:
     tasks = Tasks(repo)
-    tasks.start("7", "fix/7-demo")
+    tasks.start("7", "fix/7-demo", "Demo")
     with pytest.raises(TaskError, match="no origin/fix/7-demo"):
         tasks.done("7")
     assert tasks.find("7").path.exists()

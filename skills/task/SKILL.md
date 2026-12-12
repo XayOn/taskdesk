@@ -38,8 +38,9 @@ any edit.
 
 1. GitHub MCP `issue_read` (with comments) on the issue repo. A 404 there is a
    real miss: stop and say so, don't guess another repo.
-2. `task_resume(N)` answers with commits? Go to **Resume**. It fails (no
-   worktree)? `task_start(N, "<feat|fix>/<N>-<slug>")`: `fix` if the issue is
+2. `task_resume(N, title)` (title = the issue's title, it names the session)
+   answers with commits? Go to **Resume**. It fails (no worktree)?
+   `task_start(N, "<feat|fix>/<N>-<slug>", title)`: `fix` if the issue is
    a bug, else `feat`; slug 2-4 kebab-case words from the title. It creates the
    worktree off `origin/staging` (or renames a fresh `claude -w` one), copies
    `.ua` with auto-update, opens nvim in tmux session `<repo>-<N>` and the
@@ -52,7 +53,7 @@ any edit.
 
 ## Resume: the task is already started
 
-`task_resume(N)` reopens nvim and the dashboard, highlights every changed file,
+`task_resume(N, title)` reopens nvim and the dashboard, highlights every changed file,
 and returns commits, uncommitted files, changed files and `stale_notes`. Then:
 
 1. Index (Set up step 3).

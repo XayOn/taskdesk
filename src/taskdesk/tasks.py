@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import subprocess
@@ -27,7 +28,7 @@ class Tasks:
                 path = branch = ""
         raise TaskError(f"no worktree for task {number}")
 
-    def open_views(self, workspace: Workspace) -> dict:
+    def open_views(self, workspace: Workspace, title: str) -> dict:
         if (workspace.path / "uv.lock").exists() and not (workspace.path / ".venv").exists():
             log = (RUNTIME / f"uv-sync-{workspace.repo}-{workspace.task}.log").open("w")
             subprocess.Popen(["uv", "sync", "--all-packages", "--all-extras"], cwd=workspace.path, stdout=log, stderr=log,
@@ -39,10 +40,14 @@ class Tasks:
             ua_url, ua_error = None, str(error)
         if session := os.environ.get("CLAUDE_CODE_SESSION_ID"):
             workspace.register(session, ua_url)
+            entry = json.dumps({"type": "custom-title", "customTitle": f"#{workspace.task} {title}", "sessionId": session})
+            for transcript in Path.home().glob(f".claude/projects/*/{session}.jsonl"):
+                with transcript.open("a") as handle:
+                    handle.write(entry + "\n")
         return {"worktree": str(workspace.path), "branch": git(workspace.path, "branch", "--show-current"),
                 "tmux": f"tmux attach -t {workspace.tmux}", "dashboard": ua_url or ua_error}
 
-    def start(self, number: str, branch: str) -> dict:
+    def start(self, number: str, branch: str, title: str) -> dict:
         git(self.main, "fetch", "-q", "origin")
         try:
             workspace = self.find(number)
@@ -52,11 +57,11 @@ class Tasks:
         except TaskError:
             workspace = Workspace(self.main, self.main / ".claude/worktrees" / number)
             git(self.main, "worktree", "add", "-q", "--no-track", str(workspace.path), "-b", branch, base_ref(self.main))
-        return self.open_views(workspace)
+        return self.open_views(workspace, title)
 
-    def resume(self, number: str) -> dict:
+    def resume(self, number: str, title: str) -> dict:
         workspace = self.find(number)
-        views = self.open_views(workspace)
+        views = self.open_views(workspace, title)
         base = workspace.base
         notes = Path(git(workspace.path, "rev-parse", "--absolute-git-dir")) / "ua-notes"
         changed = workspace.changed()

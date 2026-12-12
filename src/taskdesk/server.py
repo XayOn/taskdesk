@@ -29,15 +29,17 @@ def repos() -> list[str]:
 
 
 @mcp.tool(description="Create (or reuse) the worktree of task `number` on `branch` (feat/<N>-slug or fix/<N>-slug) "
-                      f"off origin/staging, open its nvim and dashboard. Returns worktree, branch, tmux, dashboard URL. {REPO}")
-def task_start(number: str, branch: str, repo: str | None = None) -> dict:
-    return tasks(repo).start(number, branch)
+                      f"off origin/staging, open its nvim and dashboard, and name this session «#N <title>» with the "
+                      f"issue's title. Returns worktree, branch, tmux, dashboard URL. {REPO}")
+def task_start(number: str, branch: str, title: str, repo: str | None = None) -> dict:
+    return tasks(repo).start(number, branch, title)
 
 
-@mcp.tool(description="Reopen nvim and the dashboard of a started task and report base, commits, uncommitted files, "
-                      f"changed files (no tests), files whose change note is missing or stale, nodes highlighted. {REPO}")
-def task_resume(number: str, repo: str | None = None) -> dict:
-    return tasks(repo).resume(number)
+@mcp.tool(description="Reopen nvim and the dashboard of a started task, name this session «#N <title>» with the issue's "
+                      "title, and report base, commits, uncommitted files, changed files (no tests), files whose change "
+                      f"note is missing or stale, nodes highlighted. {REPO}")
+def task_resume(number: str, title: str, repo: str | None = None) -> dict:
+    return tasks(repo).resume(number, title)
 
 
 @mcp.tool(description=f"Push the task branch to origin; fails if anything is left uncommitted or unpushed. {REPO}")
