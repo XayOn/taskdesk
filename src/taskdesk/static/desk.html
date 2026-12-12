@@ -11,10 +11,15 @@
   header button.on { background: #b91c1c; border-color: #ef4444; }
   #rate { width: 90px; vertical-align: middle; }
   #alert { margin-left: auto; color: #fbbf24; }
-  #ask { padding: 10px 12px; background: #1e2433; border-bottom: 1px solid #3b82f6; }
-  #ask p { margin: 0 0 8px; font-weight: 600; }
-  #ask div { display: flex; flex-wrap: wrap; gap: 6px; }
-  #ask button:first-child { background: #2563eb; color: #fff; }
+  #ask { margin: 10px 12px; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #2f3b57; box-shadow: 0 8px 24px #0007; }
+  #ask p { margin: 0 0 12px; font: 600 15px/1.4 system-ui; color: #e5e7eb; }
+  #ask div { display: grid; gap: 8px; }
+  #ask button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid #2f3b57; background: #1b2336; color: #e5e7eb; font: 500 14px system-ui; cursor: pointer; }
+  #ask button:hover { border-color: #3b82f6; background: #1e2a44; }
+  #ask button b { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: #2a3550; color: #93c5fd; font-size: 12px; }
+  #ask button:first-child { border-color: #3b82f6; }
+  #ask button:first-child::after { content: "recomendada"; margin-left: auto; font-size: 11px; color: #93c5fd; }
   #usage { display: flex; gap: 6px; }
   #usage i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 9px system-ui; color: #9ca3af;
     background: radial-gradient(#161a22 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 1%), #2a2f3a 0); }
@@ -373,9 +378,12 @@ const asked = {
       const key = session + pending.question;
       if (key === this.shown) return;
       [this.session, this.options, this.shown] = [session, pending.options, key];
-      $("ask").querySelector("p").textContent = `❓ ${pending.question}`;
-      $("ask").querySelector("div").replaceChildren(...pending.options.map((o, i) => Object.assign(document.createElement("button"),
-        { textContent: `${i + 1}. ${o}`, onclick: () => this.answer(o) })));
+      $("ask").querySelector("p").textContent = pending.question;
+      $("ask").querySelector("div").replaceChildren(...pending.options.map((o, i) => {
+        const button = Object.assign(document.createElement("button"), { onclick: () => this.answer(o) });
+        button.append(Object.assign(document.createElement("b"), { textContent: i + 1 }), o);
+        return button;
+      }));
       $("ask").hidden = false;
       call.say(`${pending.question} ${pending.options.map((o, i) => `${ORDINALS[i] || i + 1}: ${o}`).join(". ")}`);
       return;
