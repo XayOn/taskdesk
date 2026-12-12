@@ -63,10 +63,13 @@ class Editor:
 
     def open(self, file: Path, line: int | None = None) -> None:
         socket = self.workspace.nvim_socket
-        if not socket.is_socket() and self.workspace.task:
+        alive = socket.is_socket() and subprocess.run(["nvim", "--server", str(socket), "--remote-expr", "1"],
+                                                      capture_output=True, text=True, check=False).stdout == "1"
+        if not alive and self.workspace.task:
+            socket.unlink(missing_ok=True)
             self.ensure(*([f"+{line}"] if line else []), str(file))
             return
-        if not socket.is_socket():
+        if not alive:
             return
         if "TMUX_PANE" in os.environ and self.workspace.task:
             subprocess.run(["tmux", "rename-window", "-t", os.environ["TMUX_PANE"], f"claude - {self.workspace.task}"], check=False)
