@@ -219,7 +219,10 @@ async function create(text) {
 }
 
 const VOICE = "[llamada de voz: contesta hablado, una o dos frases, menos de 150 caracteres; sin listas, markdown, " +
-  "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo; si preguntas con ask, opciones de 3 a 5 palabras] ";
+  "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo; si preguntas con ask, opciones de 3 a 5 palabras; " +
+  "siempre en este orden: una marca de estado (✅ ⚠️ ❌ ⏳ ❓), qué ha pasado, y ➡️ lo siguiente] ";
+const MARKS = { "✅": "listo", "⚠️": "ojo", "❌": "falla", "⏳": "en marcha", "❓": "te toca", "➡️": "luego",
+  "🧪": "pruebas", "📝": "commit", "🚀": "subido", "🔍": "revisión" };
 
 const AWAY = "[no tengo el PC delante: no me cuentes cambios de código ni menciones ficheros; resume solo lo funcional y nombra funciones muy de pasada] ";
 
@@ -261,6 +264,7 @@ const call = {
   say(text) {
     if (!this.active || this.muted) return;
     const plain = text.replace(/```[\s\S]*?```/g, " (código) ").replace(/`([^`]*)`/g, "$1")
+      .replace(/(✅|⚠️|❌|⏳|❓|➡️|🧪|📝|🚀|🔍)/gu, (mark) => ` ${MARKS[mark]}: `).replace(/\p{Extended_Pictographic}️?/gu, " ")
       .replace(/https?:\/\/\S+/g, "enlace").replace(/[*_#>|~-]+/g, " ").replace(/\s+/g, " ").trim();
     const utterance = new SpeechSynthesisUtterance(plain);
     utterance.lang = "es-ES";
