@@ -12,10 +12,13 @@
   #rate { width: 90px; vertical-align: middle; }
   #alert { margin-left: auto; color: #fbbf24; }
   #ask { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 5; max-height: 85%; overflow: auto; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #2f3b57; box-shadow: 0 8px 24px #0007; }
-  #ask pre { margin: 0 0 12px; max-height: 40vh; overflow: auto; flex-shrink: 1; white-space: pre-wrap; font: 13px/1.45 system-ui; color: #cbd5e1; }
-  #ask pre:empty { display: none; }
+  #ask article { margin: 0 0 12px; max-height: 40vh; overflow: auto; flex-shrink: 1; font: 13px/1.5 system-ui; color: #cbd5e1; }
+  #ask article:empty { display: none; }
+  #ask article :is(h1, h2, h3) { font-size: 14px; margin: 10px 0 4px; color: #e5e7eb; }
+  #ask article :is(ul, ol) { margin: 4px 0; padding-left: 20px; }
+  #ask article code { background: #1b2336; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
   #ask.full { top: 8px; max-height: none; overflow: hidden; }
-  #ask.full pre { flex: 1; max-height: none; min-height: 0; }
+  #ask.full article { flex: 1; max-height: none; min-height: 0; }
   #ask[hidden] { display: none; }
   #ask p { margin: 0 0 12px; font: 600 15px/1.4 system-ui; color: #e5e7eb; }
   #ask div { display: grid; gap: 8px; }
@@ -80,7 +83,7 @@
 </header>
 <main>
   <iframe id="terminal"></iframe>
-  <section id="chat"><div id="ask" hidden><p></p><pre></pre><div></div></div><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
+  <section id="chat"><div id="ask" hidden><p></p><article></article><div></div></div><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
   <iframe id="graph"></iframe>
 </main>
 <script>
@@ -386,7 +389,7 @@ const asked = {
       if (key === this.shown) return;
       [this.session, this.options, this.shown] = [session, pending.options, key];
       $("ask").querySelector("p").textContent = pending.question;
-      $("ask").querySelector("pre").textContent = pending.detail || "";
+      $("ask").querySelector("article").innerHTML = pending.detail ? (await import("https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js")).marked.parse(pending.detail) : "";
       $("ask").classList.toggle("full", Boolean(pending.detail));
       $("ask").querySelector("div").replaceChildren(...pending.options.map((o, i) => {
         const button = Object.assign(document.createElement("button"), { onclick: () => this.answer(o) });

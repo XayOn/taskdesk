@@ -66,11 +66,12 @@ and returns commits, uncommitted files, changed files and `stale_notes`. Then:
 
 Reply with:
 
-- **Task:** one line.
-- **Done when:** 1-3 bullets, testable.
-- **Where:** the files/functions to change, found with codebase-memory
-  (`search_graph`, `trace_path`), never guessed.
-- **Open questions:** only if they block; otherwise omit.
+- **🎯 Tarea:** one line.
+- **✅ Hecho cuando:** 1-3 bullets, testable.
+- **📍 Dónde:** the files/functions to change, found with codebase-memory
+  (`search_graph`, `trace_path`), never guessed. One bullet each, `path` in
+  backticks: ✨ new, ✏️ changes, 🗑️ goes.
+- **❓ Dudas:** only if they block; otherwise omit.
 
 ## 3. Show where
 
