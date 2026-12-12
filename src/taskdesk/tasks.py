@@ -1,4 +1,3 @@
-import json
 import os
 import re
 import subprocess
@@ -74,10 +73,21 @@ class Tasks:
         changed = workspace.changed()
         if changed:
             Editor(workspace).review([workspace.path / f for f in changed])
-        planned = {t.split(":")[0] for t in json.loads(workspace.plan.read_text())} if workspace.plan.exists() else set()
+        planned = workspace.planned
         return {"changed": changed, "highlighted": Viewer(workspace).show_changes(changed[0] if changed else None),
                 **({"unplanned": [f for f in changed if f not in planned],
                     "untouched": sorted(planned - set(changed))} if planned else {})}
+
+    def review(self, number: str) -> dict:
+        workspace = self.find(number)
+        files: dict[str, dict] = {}
+        for path, start, end in workspace.hunks():
+            files.setdefault(path, {"file": path, "hunks": [], "marks": []})["hunks"].append([start, end])
+        for path, entry in files.items():
+            tsv = workspace.review / f"{path}.tsv"
+            entry["marks"] = [line.split("\t", 2) for line in tsv.read_text().splitlines() if "\t" in line] if tsv.exists() else []
+        planned = workspace.planned
+        return {"files": list(files.values()), "unplanned": [f for f in files if planned and f not in planned]}
 
     def check(self, number: str) -> list[dict]:
         workspace = self.find(number)

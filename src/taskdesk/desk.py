@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -38,12 +39,16 @@ async def sessions(_: Request) -> JSONResponse:
     entries = [json.loads(p.read_text()) for p in sorted(REGISTRY.glob("*.json"), key=lambda p: -p.stat().st_mtime)]
     entries = [e for e in entries if Path(e["worktree"]).is_dir()]
     for entry in entries:
+        workspace = Workspace.of(Path(entry["worktree"]))
+        entry["marks"] = Counter(line.split("\t")[1] for tsv in workspace.review.rglob("*.tsv")
+                                 for line in tsv.read_text().splitlines() if "\t" in line)
         try:
-            entry["ua_url"] = await asyncio.to_thread(Viewer(Workspace.of(Path(entry["worktree"]))).open)
+            entry["ua_url"] = await asyncio.to_thread(Viewer(workspace).open)
         except TaskError as error:
             entry["ua_url"], entry["ua_error"] = None, str(error)
     return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT),
-                         "master": MASTER.read_text() if MASTER.exists() else None})
+                         "master": MASTER.read_text() if MASTER.exists() else None,
+                         "asks": {p.stem: json.loads(p.read_text()) for p in ASKS.glob("*.json")}})
 
 
 async def usage(_: Request) -> JSONResponse:
@@ -57,6 +62,18 @@ async def focus(_: Request) -> JSONResponse:
 async def changes(request: Request) -> JSONResponse:
     entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
     return JSONResponse(await asyncio.to_thread(Tasks(Path(entry["worktree"])).changes, entry["task"]))
+
+
+async def review(request: Request) -> JSONResponse:
+    entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
+    return JSONResponse(await asyncio.to_thread(Tasks(Path(entry["worktree"])).review, entry["task"]))
+
+
+def open_file(request: Request) -> Response:
+    entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
+    workspace = Workspace.of(Path(entry["worktree"]))
+    Editor(workspace).open(workspace.path / request.query_params["file"], int(request.query_params["line"]))
+    return Response(status_code=204)
 
 
 async def step(request: Request) -> Response:
@@ -151,6 +168,8 @@ app = Starlette(routes=[
     Route("/_taskdesk/ask/{session}", pending, methods=["GET", "POST"]),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
+    Route("/_taskdesk/review/{session}", review),
+    Route("/_taskdesk/open/{session}", open_file, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),

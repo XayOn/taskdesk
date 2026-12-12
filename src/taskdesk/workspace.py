@@ -73,6 +73,14 @@ class Workspace:
         return Path(git(self.path, "rev-parse", "--absolute-git-dir")) / "ua-plan.json"
 
     @property
+    def planned(self) -> set[str]:
+        return {t.split(":")[0] for t in json.loads(self.plan.read_text())} if self.plan.exists() else set()
+
+    @property
+    def review(self) -> Path:
+        return Path(git(self.path, "rev-parse", "--absolute-git-dir")) / "ua-review"
+
+    @property
     def base(self) -> str:
         return git(self.path, "merge-base", "HEAD", base_ref(self.path))
 
