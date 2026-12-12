@@ -3,100 +3,159 @@
 <head>
 <meta charset="utf-8">
 <title>taskdesk</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 1fr; background: #0f1115; color: #e5e7eb; font: 14px system-ui; }
-  header { display: flex; gap: 12px; align-items: center; padding: 6px 12px; background: #161a22; border-bottom: 1px solid #262b36; }
-  header a, header button, header select { color: inherit; background: #222836; border: 1px solid #333a4a; border-radius: 6px; padding: 4px 10px; font: inherit; text-decoration: none; cursor: pointer; }
-  header button.on { background: #b91c1c; border-color: #ef4444; }
-  #rate { width: 90px; vertical-align: middle; }
-  #alert { margin-left: auto; color: #fbbf24; }
-  #ask { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 5; max-height: 85%; overflow: auto; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #2f3b57; box-shadow: 0 8px 24px #0007; }
-  #ask article { margin: 0 0 12px; max-height: 40vh; overflow: auto; flex-shrink: 1; font: 13px/1.5 system-ui; color: #cbd5e1; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 260px 1fr; background: #0d1017; color: #e5e7eb; font: 14px Inter, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  header { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #222838; min-width: 0; }
+  #task { font-size: 15px; white-space: nowrap; }
+  #title { color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 40ch; }
+  #phase { padding: 3px 10px; border-radius: 999px; background: #1e2a44; color: #93c5fd; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  #phase:empty { display: none; }
+  #alert { flex: 1; text-align: right; color: #fbbf24; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #state { color: #9ca3af; font-size: 12px; }
+  header .text { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #2f3b57; background: transparent; }
+  .icon { position: relative; width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border-radius: 999px; border: 1px solid #2f3b57; background: transparent; color: #e5e7eb; }
+  .icon.on { border-color: #3b82f6; background: #1e2a44; color: #93c5fd; }
+  #pose { position: absolute; font-style: normal; font-size: 16px; }
+  #pose:not(:empty) + svg { visibility: hidden; }
+  #hangup { border: 0; background: #dc2626; color: #fff; }
+  #callbar { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 999px; border: 1px solid #3b82f6; background: #151b2b; }
+  #dot { width: 10px; height: 10px; margin: 0 4px 0 10px; border-radius: 50%; background: #ef4444; }
+  #level { position: relative; width: 90px; height: 8px; border-radius: 4px; background: #222838; }
+  #level b { display: block; height: 100%; border-radius: 4px; width: var(--l); background: var(--c); transition: width 50ms linear; }
+  #level::before, #level::after { content: ""; position: absolute; top: -3px; width: 2px; height: 14px; }
+  #level::before { left: 25%; background: #9ca3af; }
+  #level::after { left: 50%; background: #e5e7eb; }
+  #callbar label { display: flex; align-items: center; gap: 4px; color: #9ca3af; }
+  #rate { width: 64px; }
+  #usage { display: flex; gap: 6px; }
+  #usage i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: normal 600 9px Inter, system-ui; color: #9ca3af;
+    background: radial-gradient(#0d1017 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 1%), #222838 0); }
+  nav { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 12px; border-right: 1px solid #222838; }
+  #cards { flex: 1; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+  #cards h2 { margin: 0; padding: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #9ca3af; }
+  #cards h2:first-child { padding-top: 4px; }
+  #cards a { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; border: 1px solid transparent; color: #e5e7eb; text-decoration: none; }
+  #cards a:hover { background: #151b2b; }
+  #cards span { font-size: 12px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cards a.wait { background: #151b2b; }
+  #cards a.wait span { color: #fbbf24; }
+  #cards a.done { padding: 8px 10px; color: #9ca3af; }
+  #cards a.done b { font-weight: 400; }
+  #cards a.done span { display: none; }
+  #cards a[aria-current] { background: #1e2a44; border-color: #3b82f6; color: #e5e7eb; }
+  #new { flex-shrink: 0; height: 40px; border-radius: 10px; border: 1px dashed #2f3b57; background: transparent; color: #93c5fd; }
+  #monitor { padding: 4px 8px; font-size: 12px; color: #9ca3af; text-decoration: none; }
+  #ask { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 5; max-height: 85%; overflow: auto; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #3b82f6; box-shadow: 0 8px 24px #0007; }
+  #ask article { margin: 0 0 12px; max-height: 40vh; overflow: auto; flex-shrink: 1; font: 13px/1.5 Inter, system-ui; color: #cbd5e1; }
   #ask article:empty { display: none; }
   #ask article :is(h1, h2, h3) { font-size: 14px; margin: 10px 0 4px; color: #e5e7eb; }
   #ask article :is(ul, ol) { margin: 4px 0; padding-left: 20px; }
-  #ask article code { background: #1b2336; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  #ask article code { background: #1b2336; padding: 1px 4px; border-radius: 4px; font: 12px "JetBrains Mono", monospace; }
   #ask.full { top: 8px; max-height: none; overflow: hidden; }
   #ask.full article { flex: 1; max-height: none; min-height: 0; }
-  #ask[hidden] { display: none; }
-  #ask p { margin: 0 0 12px; font: 600 15px/1.4 system-ui; color: #e5e7eb; }
+  #ask p { margin: 0 0 12px; font-weight: 600; font-size: 15px; line-height: 1.4; color: #e5e7eb; }
   #ask div { display: grid; gap: 8px; }
-  #ask button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid #2f3b57; background: #1b2336; color: #e5e7eb; font: 500 14px system-ui; cursor: pointer; }
+  #ask button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; text-align: left; padding: 8px 14px; border-radius: 10px;
+    border: 1px solid #2f3b57; background: transparent; color: #e5e7eb; font-weight: 500; }
   #ask button:hover { border-color: #3b82f6; background: #1e2a44; }
   #ask button b { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: #2a3550; color: #93c5fd; font-size: 12px; }
-  #ask button:first-child { border-color: #3b82f6; }
+  #ask button:first-child { border-color: #3b82f6; background: #1e2a44; }
   #ask button:first-child::after { content: "recomendada"; margin-left: auto; font-size: 11px; color: #93c5fd; }
-  #usage { display: flex; gap: 6px; }
-  #usage i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 9px system-ui; color: #9ca3af;
-    background: radial-gradient(#161a22 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 1%), #2a2f3a 0); }
-  #state { opacity: .7; }
-  #level { position: relative; width: 90px; height: 10px; border-radius: 5px; overflow: hidden; background: #2a2f3a; }
-  #level b { display: block; height: 100%; width: var(--l); background: var(--c); transition: width 50ms linear; }
-  #level::before, #level::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: #e5e7eb99; }
-  #level::before { left: 25%; }
-  #level::after { left: 50%; }
-  main { display: grid; grid-template: 60fr 40fr / min(1010px, 70vw) 1fr; min-height: 0; }
+  main { display: grid; grid-template: 60fr 40fr / min(1010px, 70vw) 1fr; gap: 1px; min-height: 0; min-width: 0; background: #222838; }
   iframe { display: block; border: 0; width: 100%; height: 100%; min-height: 0; background: #000; }
   #terminal { grid-area: 1 / 1; }
-  #graph { grid-area: 1 / 2 / 3 / 3; border-left: 1px solid #262b36; }
-  #chat { position: relative; grid-area: 2 / 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; border-top: 1px solid #262b36; }
+  #side { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #0f131c; }
+  #tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid #222838; font-size: 12px; white-space: nowrap; }
+  #tabs button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #2f3b57; background: transparent; color: #9ca3af; font-size: 12px; }
+  #tabs [aria-selected="true"] { border-color: #3b82f6; background: #1e2a44; color: #e5e7eb; }
+  #count { margin-left: auto; color: #9ca3af; }
+  #graph { flex: 1; }
+  #taskview { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; min-height: 0; }
+  #taskview article { padding: 12px; border-radius: 12px; border: 1px solid #2f3b57; background: #151b2b; }
+  #taskview ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #taskview li button { display: flex; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; color: #9ca3af; }
+  #taskview li button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #taskview li button:hover span { text-decoration: underline; }
+  #taskview .ok { color: #86efac; }
+  #taskview .unseen { color: #fcd34d; }
+  #taskview .issue { color: #fca5a5; }
+  #taskview p { margin: 0; font-size: 12px; color: #9ca3af; }
+  #taskview p.out { color: #f59e0b; }
+  #chat { position: relative; grid-area: 2 / 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; background: #0f131c; }
+  #actions { position: absolute; top: 8px; right: 16px; z-index: 4; padding: 2px 8px; border: 0; border-radius: 6px; background: #151b2b; color: #9ca3af; font-size: 12px; }
   #run { display: none; }
-  #chat.embedded { grid-template-rows: 1fr auto; }
   #chat.embedded #run { display: block; }
   #chat.embedded form { display: none; }
   #chat.embedded #log { display: none; }
   main.solo { grid-template: 1fr / 1fr; }
-  main.solo #terminal, main.solo #graph { display: none; }
-  main.solo #chat { grid-area: 1 / 1; border-top: 0; }
-  #log { overflow-y: auto; padding: 8px 12px; }
-  #log p { margin: 4px 0; white-space: pre-wrap; }
+  main.solo #terminal, main.solo #side { display: none; }
+  main.solo #chat { grid-area: 1 / 1; }
+  #log { overflow-y: auto; padding: 12px 16px; }
+  #log p { margin: 4px 0; white-space: pre-wrap; color: #cbd5e1; }
   #log .user { color: #93c5fd; }
   #log .tool { color: #6b7280; font-size: 12px; }
   #log .note { color: #fbbf24; }
-  form { display: flex; border-top: 1px solid #262b36; }
-  input { flex: 1; background: #161a22; color: inherit; border: 0; padding: 10px 12px; font: inherit; }
-  .empty { display: grid; place-items: center; color: #6b7280; }
-  #start { position: fixed; inset: 0; z-index: 10; background: #0f1115cc; color: #e5e7eb; border: 0; font: 600 20px system-ui; cursor: pointer; }
+  form { display: flex; border-top: 1px solid #222838; }
+  input { flex: 1; background: #151b2b; color: inherit; border: 0; padding: 10px 12px; font: inherit; }
+  #start { position: fixed; inset: 0; z-index: 10; background: #0d1017cc; color: #e5e7eb; border: 0; font: 600 20px Inter, system-ui; cursor: pointer; }
 </style>
 </head>
 <body>
 <header>
-  <a href="/">← Monitor</a>
-  <select id="pick"></select>
-  <label title="Solo sesiones activas"><input id="only-active" type="checkbox"> activas</label>
-  <button id="new" title="Nueva sesión">＋</button>
-  <button id="resume" hidden>Reanudar en Run</button>
-  <button id="changes" hidden>Cambios</button>
-  <button id="gestures" hidden title="Gestos con la mano: señala con el índice a tu derecha para el siguiente cambio, a tu izquierda para el anterior">✋</button>
-  <button id="call" title="Llamar">📞</button>
-  <button id="coord" title="Llamada maestra">🧭</button>
-  <button id="away" title="Fuera de casa: sin código ni ficheros, solo lo funcional">🚶</button>
-  <button id="mute" hidden title="Silenciar micro">🎙️</button>
-  <label title="Velocidad de lectura">🔊 <input id="rate" type="range" min="0.8" max="2.5" step="0.1"> <span id="rate-value"></span></label>
-  <a href="/_taskdesk/master" title="Chat maestro">💬</a>
-  <span id="usage"><i id="five_hour">5h</i><i id="seven_day">7d</i></span>
+  <strong id="task"></strong>
+  <span id="title"></span>
+  <span id="phase"></span>
+  <button id="resume" class="text" hidden>Reanudar en Run</button>
   <span id="alert"></span>
-  <span id="level" hidden><b></b></span>
   <span id="state"></span>
+  <div id="callbar" role="group" aria-label="Llamada con esta sesión" hidden>
+    <span id="dot" role="img" aria-label="Grabando" title="Grabando"></span>
+    <span id="level" role="img" aria-label="Nivel del micro"><b></b></span>
+    <label title="Velocidad de la voz"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><input id="rate" type="range" aria-label="Velocidad de la voz" min="0.8" max="2.5" step="0.1"></label>
+    <button id="mute" class="icon" aria-label="Silenciar micro" title="Silenciar micro"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>
+    <button id="away" class="icon" aria-label="Fuera de casa" title="Fuera de casa: sin código ni ficheros, solo lo funcional"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></button>
+    <button id="gestures" class="icon" aria-label="Gestos" title="Gestos con la mano: señala con el índice a tu derecha para el siguiente cambio, a tu izquierda para el anterior"><i id="pose"></i><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>
+    <button id="handoff" class="icon" aria-label="Pasar la llamada a la maestra" title="Pasar la llamada a la maestra"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></button>
+    <button id="hangup" class="icon" aria-label="Colgar" title="Colgar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272"/><path d="M22 2 2 22"/><path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473"/></svg></button>
+  </div>
+  <button id="call" class="icon" aria-label="Llamar" title="Llamar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg></button>
+  <button id="coord" class="icon" aria-label="Llamada maestra" title="Llamada maestra"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></button>
+  <span id="usage"><i id="five_hour">5h</i><i id="seven_day">7d</i></span>
 </header>
+<nav aria-label="Sesiones">
+  <div id="cards"></div>
+  <button id="new">Nueva tarea</button>
+  <a id="monitor" href="/">← Monitor</a>
+</nav>
 <main>
   <iframe id="terminal"></iframe>
-  <section id="chat"><div id="ask" hidden><p></p><article></article><div></div></div><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
-  <iframe id="graph"></iframe>
+  <section id="chat" aria-label="Chat"><div id="ask" hidden><p></p><article></article><div></div></div><button id="actions" hidden></button><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
+  <section id="side" aria-label="Grafo">
+    <div id="tabs" role="tablist" aria-label="Vista del grafo">
+      <button id="tab-task" role="tab" aria-selected="true">Tarea</button>
+      <button id="tab-graph" role="tab" aria-selected="false">Arquitectura · Understand Anything</button>
+      <span id="count"></span>
+      <button id="changes" hidden title="Abre los cambios en el editor y los resalta en el grafo">Cambios</button>
+    </div>
+    <div id="taskview"></div>
+    <iframe id="graph" hidden></iframe>
+  </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let masterSession = null, runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null, watch = null;
+let masterSession = null, runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null, watch = null, shown = null;
 const boss = () => coordinating || (params.get("master") ? runId : null);
 
 const connect = () => {
   socket ??= new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   socket.onmessage = (event) => {
     const { type, data } = JSON.parse(event.data);
-    if (type === "run_stream" && !coordinating && data.envelope.session_id === $("pick").dataset.shown) runId = data.id;
+    if (type === "run_stream" && !coordinating && data.envelope.session_id === shown) runId = data.id;
     if (type === "run_stream" && data.id === (coordinating || runId)) show(data.envelope);
     if (type === "run_status" && data.id === runId) $("state").textContent = data.status;
     if (boss() && type === "run_stream" && data.id !== boss() && data.envelope.type === "result") {
@@ -143,33 +202,57 @@ const show = (envelope) => {
   }
 };
 
-async function load() {
-  const [{ sessions, ttyd, root: workspaceRoot, master: masterId }, { items: runs }, { sessions: all }] = await Promise.all([
+async function sidebar() {
+  const [desk, { items: runs }, { sessions: all }] = await Promise.all([
     fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json()),
     fetch("/api/sessions?limit=30").then((r) => r.json())]);
-  root = workspaceRoot;
-  masterSession = masterId;
+  const tasks = new Map(desk.sessions.map((s) => [s.session_id, s]));
+  const live = new Set(runs.map((r) => r.sessionId));
+  const working = new Set(runs.filter((r) => r.status === "running" || r.status === "spawning").map((r) => r.sessionId));
+  const known = new Map(all.map((s) => [s.id, s]));
+  const ids = [desk.master, ...all.filter((s) => s.id !== desk.master && (s.prompt_preview || live.has(s.id) || tasks.has(s.id))).map((s) => s.id)];
+  shown ||= ids[1];
+  if (shown && !ids.includes(shown)) ids.push(shown);
+  const today = new Date().toDateString();
+  const groups = { wait: [], work: [], done: [] };
+  for (const id of ids.filter(Boolean)) {
+    const s = known.get(id) || { name: "", cwd: "" }, task = tasks.get(id), ask = desk.asks[id], marks = task?.marks || {};
+    const flagged = [marks.unseen && `${marks.unseen} en ámbar`, marks.issue && `${marks.issue} en rojo`].filter(Boolean).join(", ");
+    const phase = ask?.detail ? "Plan" : Object.keys(marks).length ? "Revisión" : working.has(id) ? "Implementa" : "";
+    const name = id === desk.master ? "Maestra" : task ? `${task.repo} #${task.task}` : s.cwd.split("/").pop() || id.slice(0, 8);
+    const group = ask || flagged ? "wait" : working.has(id) ? "work" : "done";
+    if (group === "done" && id !== shown && new Date(s.last_activity || 0).toDateString() !== today) continue;
+    groups[group].push({ id, name, phase, title: [name, phase].filter(Boolean).join(" · "), sub: ask?.question || flagged || (s.name || "").slice(0, 80), group, about: s.name || "" });
+  }
+  const cards = Object.values(groups).flat();
+  labels = new Map(cards.map((c) => [c.id, c.title]));
+  $("cards").replaceChildren(...[["wait", "Te esperan"], ["work", "Trabajando"], ["done", "Terminadas hoy"]].flatMap(([group, heading]) =>
+    groups[group].length ? [Object.assign(document.createElement("h2"), { textContent: heading }), ...groups[group].map((c) => {
+      const a = Object.assign(document.createElement("a"), { href: c.id === desk.master ? "/_taskdesk/master" : `?session=${c.id}`, className: c.group, title: c.sub });
+      if (c.id === shown) a.setAttribute("aria-current", "page");
+      a.append(Object.assign(document.createElement("b"), { textContent: c.title }), Object.assign(document.createElement("span"), { textContent: c.sub }));
+      return a;
+    })] : []));
+  const current = cards.find((c) => c.id === shown);
+  $("task").textContent = current?.name || "";
+  $("title").textContent = current?.about || "";
+  $("phase").textContent = current?.phase || "";
+  return { desk, runs, tasks };
+}
+
+async function load() {
+  shown = params.get("session");
+  const { desk, runs, tasks } = await sidebar();
+  root = desk.root;
+  masterSession = desk.master;
   $("resume").hidden = true;
   $("alert").textContent = "";
   $("chat").classList.remove("embedded");
-  const tasks = new Map(sessions.map((s) => [s.session_id, s]));
-  const live = new Set(runs.map((r) => r.sessionId));
-  const recent = all.filter((s) => s.id !== masterId && (s.prompt_preview || live.has(s.id) || tasks.has(s.id)));
-  const options = recent.map((s) => ({ id: s.id, active: live.has(s.id) || s.status === "active", label: [
-    tasks.has(s.id) ? `${tasks.get(s.id).repo} #${tasks.get(s.id).task}` : s.cwd.split("/").pop(),
-    (s.name || "").slice(0, 40), live.has(s.id) ? "● Run" : s.status].filter(Boolean).join(" · ") }));
-  labels = new Map(options.map((o) => [o.id, o.label]));
-  const id = params.get("session") || options[0]?.id;
-  if (id && !options.some((o) => o.id === id)) options.unshift({ id, label: id === masterId ? "Chat maestro" : id.slice(0, 8) });
-  if (id !== masterId) options.unshift({ id: "chat", label: "Chat maestro" });
-  options.unshift({ id: "call", label: "Llamada maestra" });
-  $("pick").innerHTML = options.map((o) => `<option value="${o.id}" ${o.id === id ? "selected" : ""} ${o.active === false ? "data-idle" : ""}>${o.label}</option>`).join("");
-  $("only-active").onchange();
-  if (!id) { note("No hay sesiones: pulsa ＋.", "note"); return; }
-  $("pick").dataset.shown = id;
+  if (!shown) { note("No hay sesiones: pulsa Nueva tarea.", "note"); return; }
+  const id = shown;
   const current = tasks.get(id);
   document.querySelector("main").classList.toggle("solo", !current);
-  $("terminal").src = current ? `${ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
+  $("terminal").src = current ? `${desk.ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
   $("graph").src = current?.ua_url || "about:blank";
   $("terminal").onload = () => [1000, 3000].forEach((delay) => setTimeout(() => {
     $("terminal").style.width = "calc(100% - 1px)";
@@ -178,18 +261,15 @@ async function load() {
   $("changes").hidden = $("gestures").hidden = !current;
   $("changes").onclick = async () => {
     const answer = await fetch(`/_taskdesk/changes/${id}`, { method: "POST" });
-    const shown = answer.ok && await answer.json();
-    $("alert").textContent = shown ? `${shown.changed.length} ficheros cambiados, ${shown.highlighted} nodos resaltados` : `Cambios falló: ${answer.status}`;
+    const changed = answer.ok && await answer.json();
+    $("alert").textContent = changed ? `${changed.changed.length} ficheros cambiados, ${changed.highlighted} nodos resaltados` : `Cambios falló: ${answer.status}`;
   };
+  if (current) review();
   clearInterval(watch);
   watch = setInterval(async () => {
-    const { sessions: open } = await fetch("/_taskdesk/sessions").then((r) => r.json());
-    const isTask = open.some((s) => s.session_id === id);
-    if (isTask === Boolean(current)) return;
-    clearInterval(watch);
-    if (isTask) { load(); return; }
-    $("terminal").src = $("graph").src = "about:blank";
-    document.querySelector("main").classList.add("solo");
+    const { tasks: open } = await sidebar();
+    if (open.has(id) !== Boolean(current)) { load(); return; }
+    if (current && !$("taskview").hidden) review();
   }, 5000);
   runId = runs.find((r) => r.sessionId === id)?.id;
   if (!runId) {
@@ -208,6 +288,62 @@ async function load() {
   embed(id);
   connect();
 }
+
+const LEVELS = { issue: 0, unseen: 1, ok: 2 };
+const review = async () => {
+  const answer = await fetch(`/_taskdesk/review/${shown}`);
+  if (!answer.ok) { $("taskview").textContent = `No hay datos de la tarea: ${answer.status}`; return; }
+  const { files, unplanned } = await answer.json();
+  $("count").textContent = `${files.length} ficheros · ${files.reduce((n, f) => n + f.hunks.length, 0)} cambios`;
+  const cards = files.map(({ file, hunks, marks }) => {
+    const items = [...marks.map(([line, level, why = ""]) => ({ line: Number(line), level, text: why })),
+      ...hunks.filter(([from, to]) => !marks.some(([line]) => line >= from && line <= to)).map(([from, to]) => ({ line: from, level: "", text: to > from ? `hasta L${to}, sin revisar` : "sin revisar" }))];
+    items.sort((a, b) => a.line - b.line);
+    const article = document.createElement("article");
+    const head = document.createElement("div");
+    head.append(Object.assign(document.createElement("strong"), { textContent: file.split("/").pop(), title: file }));
+    const list = document.createElement("ul");
+    list.append(...items.map((item) => {
+      const button = Object.assign(document.createElement("button"), { className: item.level, title: item.text,
+        onclick: () => fetch(`/_taskdesk/open/${shown}?file=${encodeURIComponent(file)}&line=${item.line}`, { method: "POST" }) });
+      button.append("●", Object.assign(document.createElement("span"), { textContent: `L${item.line} · ${item.text}` }));
+      const li = document.createElement("li");
+      li.append(button);
+      return li;
+    }));
+    article.append(head, list);
+    article.worst = Math.min(3, ...items.map((i) => LEVELS[i.level] ?? 3));
+    return article;
+  });
+  cards.sort((a, b) => a.worst - b.worst);
+  const outside = Object.assign(document.createElement("p"), { className: "out", textContent: "Fuera del plan: " });
+  outside.append(...unplanned.flatMap((f, i) => [i ? ", " : "", Object.assign(document.createElement("span"), { textContent: f.split("/").pop(), title: f })]));
+  $("taskview").replaceChildren(...cards, ...(unplanned.length ? [outside] : []),
+    ...(files.length ? [] : [Object.assign(document.createElement("p"), { textContent: "Sin cambios todavía." })]));
+};
+
+for (const tab of document.querySelectorAll("#tabs [role=tab]")) tab.onclick = () => {
+  for (const other of document.querySelectorAll("#tabs [role=tab]")) other.setAttribute("aria-selected", String(other === tab));
+  $("taskview").hidden = tab.id !== "tab-task";
+  $("graph").hidden = tab.id === "tab-task";
+  if (tab.id === "tab-task") review();
+};
+
+const QUIET = `html.quiet .rounded-md.border:has(> button > :is(.lucide-wrench, .lucide-circle-check, .lucide-circle-x)),
+  html.quiet .space-y-3 > .space-y-2:has(> .rounded-md > button > :is(.lucide-circle-check, .lucide-circle-x)),
+  html.quiet .space-y-3 > .flex.gap-3:has(> .flex-1 > .rounded-md > button > .lucide-wrench):not(:has(.prose-claude)) { display: none !important; }`;
+$("run").onload = () => {
+  const doc = $("run").contentDocument;
+  doc.head.append(Object.assign(doc.createElement("style"), { textContent: QUIET }));
+  doc.documentElement.classList.add("quiet");
+};
+$("actions").onclick = () => $("run").contentDocument.documentElement.classList.toggle("quiet");
+setInterval(() => {
+  const doc = $("chat").classList.contains("embedded") ? $("run").contentDocument : null;
+  const count = doc?.querySelectorAll(".rounded-md.border > button > .lucide-wrench").length;
+  $("actions").hidden = !count;
+  if (count) $("actions").textContent = doc.documentElement.classList.contains("quiet") ? `${count} acciones ocultas` : "Ocultar acciones";
+}, 2000);
 
 const embed = (session) => {
   $("run").src = `/run?session=${session}`;
@@ -314,6 +450,7 @@ const call = {
     $("state").textContent = "⏳ calibrando, no hables…";
     let floor = 0;
     for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 50)); floor = Math.max(floor, level()); }
+    $("state").textContent = "";
     this.threshold = Math.max(0.02, floor * 3);
     this.active = true;
     this.stream = stream;
@@ -321,13 +458,13 @@ const call = {
     this.timer = setInterval(() => {
       const now = Date.now();
       const current = this.deaf ? 0 : level();
-      const mode = this.deaf ? ["🔇", "#4b5563", "silenciado"] : this.recorder ? ["🔴", "#ef4444", "grabando"]
-        : this.playing ? ["🔊", "#3b82f6", "hablando"] : ["👂", "#9ca3af", "escuchando"];
-      $("state").textContent = mode[0];
-      $("level").hidden = false;
+      const mode = this.deaf ? ["#4b5563", "silenciado"] : this.recorder ? ["#ef4444", "grabando"]
+        : this.playing ? ["#3b82f6", "hablando"] : ["#9ca3af", "escuchando"];
+      $("dot").style.background = mode[0];
+      $("dot").title = $("dot").ariaLabel = mode[1];
       $("level").style.setProperty("--l", `${Math.min(100, current / this.threshold * 25)}%`);
-      $("level").style.setProperty("--c", mode[1]);
-      $("level").title = `${mode[2]} · mic ${current.toFixed(3)} · umbral ${this.threshold.toFixed(3)} (raya 1) · cortar voz ${(this.threshold * 2).toFixed(3)} (raya 2)`;
+      $("level").style.setProperty("--c", mode[0]);
+      $("level").title = `${mode[1]} · mic ${current.toFixed(3)} · umbral ${this.threshold.toFixed(3)} (raya 1) · cortar voz ${(this.threshold * 2).toFixed(3)} (raya 2)`;
       this.loudSince = current > this.threshold * 2 ? this.loudSince || now : 0;
       if (this.playing && this.loudSince && now - this.loudSince > 300) this.hush();
       if (current > this.threshold) {
@@ -343,7 +480,7 @@ const call = {
   listen(startedAt) {
     const chunks = [];
     const recorder = new MediaRecorder(this.stream);
-    const where = $("changes").hidden ? null : fetch(`/_taskdesk/cursor/${$("pick").dataset.shown}`).then((r) => r.ok ? r.json() : null);
+    const where = $("changes").hidden ? null : fetch(`/_taskdesk/cursor/${shown}`).then((r) => r.ok ? r.json() : null);
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = async () => {
       if (Date.now() - startedAt < 500) return;
@@ -374,7 +511,6 @@ const call = {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.context?.close();
     $("state").textContent = "";
-    $("level").hidden = true;
   },
 };
 
@@ -382,7 +518,7 @@ const ORDINALS = ["primera", "segunda", "tercera", "cuarta"];
 const asked = {
   session: null, options: [], shown: "",
   async poll() {
-    for (const session of [$("pick").dataset.shown, coordinating && masterSession].filter(Boolean)) {
+    for (const session of [shown, coordinating && masterSession].filter(Boolean)) {
       const pending = await fetch(`/_taskdesk/ask/${session}`).then((r) => r.json());
       if (!pending.question) continue;
       const key = session + pending.question;
@@ -418,7 +554,7 @@ const asked = {
 };
 setInterval(() => asked.poll(), 1500);
 
-const stepChange = (dir, buffer = false) => fetch(`/_taskdesk/step/${$("pick").dataset.shown}/${dir}${buffer ? "?buffer" : ""}`, { method: "POST" });
+const stepChange = (dir, buffer = false) => fetch(`/_taskdesk/step/${shown}/${dir}${buffer ? "?buffer" : ""}`, { method: "POST" });
 
 const gestures = {
   async toggle() {
@@ -426,10 +562,10 @@ const gestures = {
       this.video.srcObject.getTracks().forEach((t) => t.stop());
       this.video = null;
       $("gestures").classList.remove("on");
-      $("gestures").textContent = "✋";
+      $("pose").textContent = "";
       return;
     }
-    $("gestures").textContent = "⏳";
+    $("pose").textContent = "⏳";
     const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
     this.hands ||= await vision.GestureRecognizer.createFromOptions(
       await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"),
@@ -450,7 +586,7 @@ const gestures = {
       const pointing = hand && Math.abs(dx) > 2 * Math.abs(hand[8].y - hand[5].y) && far(12, 9) < far(8, 5) * 0.6;
       const thumb = { Thumb_Up: "bnext", Thumb_Down: "bprevious" }[result.gestures[0]?.[0]?.categoryName];
       const pose = pointing ? (dx < 0 ? "next" : "previous") : thumb || "";
-      $("gestures").textContent = { next: "👉", previous: "👈", bnext: "👍", bprevious: "👎" }[pose] || (hand ? "🖐️" : "✋");
+      $("pose").textContent = { next: "👉", previous: "👈", bnext: "👍", bprevious: "👎" }[pose] || (hand ? "🖐️" : "");
       if (pose !== held) [held, since, fired] = [pose, now, false];
       if (!fired && now - since > 300 && pose) {
         stepChange(pose.endsWith("next") ? 1 : -1, pose.startsWith("b"));
@@ -463,7 +599,13 @@ const gestures = {
 };
 $("gestures").onclick = () => gestures.toggle().catch((e) => note(`Gestos: ${e.message}`, "note"));
 
-const dial = async (button, toMaster) => {
+const paint = () => {
+  $("callbar").hidden = !call.active;
+  $("call").hidden = $("coord").hidden = call.active;
+  $("handoff").hidden = Boolean(coordinating);
+  $("mute").classList.toggle("on", Boolean(call.deaf));
+};
+const dial = async (toMaster) => {
   try {
     if (call.active) { call.stop(); coordinating = null; }
     else { coordinating = toMaster ? await master() : null; connect(); await call.start(); }
@@ -471,36 +613,21 @@ const dial = async (button, toMaster) => {
     note(`No arranca la llamada: ${error.name}: ${error.message}`, "note");
   }
   call.deaf = false;
-  $("mute").hidden = !call.active;
-  $("mute").classList.remove("on");
-  $("mute").textContent = "🎙️";
-  for (const [b, label] of [[$("call"), "📞"], [$("coord"), "🧭"]]) {
-    const on = call.active && b === button;
-    b.classList.toggle("on", on);
-    b.textContent = on ? "📵" : label;
-    b.title = on ? "Colgar" : b === $("call") ? "Llamar" : "Llamada maestra";
-  }
-};
-$("only-active").checked = localStorage.getItem("taskdesk-only-active") === "1";
-$("only-active").onchange = () => {
-  localStorage.setItem("taskdesk-only-active", $("only-active").checked ? "1" : "0");
-  for (const o of $("pick").querySelectorAll("[data-idle]")) o.hidden = $("only-active").checked && !o.selected;
+  paint();
 };
 $("away").classList.toggle("on", localStorage.getItem("taskdesk-away") === "1");
 $("away").onclick = () => localStorage.setItem("taskdesk-away", $("away").classList.toggle("on") ? "1" : "0");
 $("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
 $("rate").oninput = () => {
   localStorage.setItem("taskdesk-rate", $("rate").value);
-  $("rate-value").textContent = `${$("rate").value}×`;
+  $("rate").title = `${$("rate").value}×`;
 };
 $("rate").oninput();
-$("mute").onclick = () => {
-  call.deaf = !call.deaf;
-  $("mute").classList.toggle("on", call.deaf);
-  $("mute").textContent = call.deaf ? "🔇" : "🎙️";
-};
-$("call").onclick = () => dial($("call"), false);
-$("coord").onclick = () => dial($("coord"), true);
+$("mute").onclick = () => { call.deaf = !call.deaf; paint(); };
+$("call").onclick = () => dial(false);
+$("coord").onclick = () => dial(true);
+$("hangup").onclick = () => dial(false);
+$("handoff").onclick = async () => { coordinating = await master(); paint(); };
 $("new").onclick = () => {
   fresh = true;
   runId = null;
@@ -513,11 +640,6 @@ $("new").onclick = () => {
   document.querySelector("main").classList.add("solo");
   note(`Sesión nueva en ${root}: di o escribe lo primero (p. ej. «retoma la 5723 en stt»).`, "note");
   if (!call.active) $("call").click();
-};
-$("pick").onchange = () => {
-  const choice = $("pick").value;
-  if (choice === "call") { $("pick").value = $("pick").dataset.shown; if (!call.active) $("coord").click(); return; }
-  location.href = choice === "chat" ? "/_taskdesk/master" : `?session=${choice}`;
 };
 document.querySelector("form").onsubmit = (e) => { e.preventDefault(); send($("say").value.trim()); $("say").value = ""; };
 const usage = async () => {
@@ -543,9 +665,7 @@ setInterval(async () => {
   seen = wanted.at;
   if (call.active && !coordinating) {
     coordinating = runId;
-    [$("call").textContent, $("coord").textContent, $("coord").title] = ["📞", "📵", "Colgar"];
-    $("call").classList.remove("on");
-    $("coord").classList.add("on");
+    paint();
   }
   params.set("session", wanted.session);
   params.delete("master");
