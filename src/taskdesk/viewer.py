@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,8 @@ VIEWER = Path(os.environ.get(
     Path.home() / "devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs",
 ))
 LEVELS = ["issue", "unseen", "ok"]
+NOTE = re.compile(r"- \*\*L(\d+)(?:-(\d+))?\*\*:?\s*(.*)")
+SUB_NOTE = re.compile(r"\s+- (.*)")
 
 
 class Viewer:
@@ -90,15 +93,28 @@ class Viewer:
                                        for p, s, e in hunks))]
         file_ids = {n["filePath"]: n["id"] for n in nodes if n["type"] == "file"}
         marks: dict[str, list[list[str]]] = {}
+        notes: dict[str, list[list]] = {}
         changes: dict[str, list[dict]] = {}
         outside: dict[str, list[dict]] = {}
         for path, start, end in hunks:
             if path not in marks:
                 tsv = self.workspace.review / f"{path}.tsv"
                 marks[path] = [line.split("\t", 2) for line in tsv.read_text().splitlines() if "\t" in line] if tsv.exists() else []
+                md = self.workspace.review.parent / "ua-notes" / f"{path}.md"
+                notes[path], block = [], None
+                for line in md.read_text().splitlines() if md.exists() else []:
+                    if bullet := NOTE.match(line):
+                        block = [int(bullet[1]), int(bullet[2] or bullet[1]), bullet[3]]
+                        notes[path].append(block)
+                    elif block and (sub := SUB_NOTE.match(line)):
+                        block[2] += " · " + sub[1]
+                    elif not line[:1].isspace():
+                        block = None
             found = sorted((m for m in marks[path] if start <= int(m[0]) <= end), key=lambda m: LEVELS.index(m[1]))
             hunk = {"line": start, "count": end - start + 1, "level": found[0][1] if found else "none",
-                    "why": "; ".join(m[2] for m in found if len(m) > 2)}
+                    "why": "; ".join(m[2] for m in found if len(m) > 2),
+                    "note": " · ".join(n[2] for n in notes[path] if n[0] <= max(start, end) and n[1] >= start)
+                    .replace("**", "").replace("`", "")}
             (changes.setdefault(file_ids[path], []) if path in file_ids else outside.setdefault(path, [])).append(hunk)
         self.send(info, {"type": "highlight", "focus": True, "nodeIds": ids, "changes": changes, "outside": outside})
         if moved_to:
