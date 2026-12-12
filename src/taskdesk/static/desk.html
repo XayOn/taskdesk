@@ -418,7 +418,7 @@ const asked = {
 };
 setInterval(() => asked.poll(), 1500);
 
-const stepChange = (dir) => fetch(`/_taskdesk/step/${$("pick").dataset.shown}/${dir}`, { method: "POST" });
+const stepChange = (dir, buffer = false) => fetch(`/_taskdesk/step/${$("pick").dataset.shown}/${dir}${buffer ? "?buffer" : ""}`, { method: "POST" });
 
 const gestures = {
   async toggle() {
@@ -448,11 +448,12 @@ const gestures = {
       const far = (a, b) => Math.hypot(hand[a].x - hand[b].x, hand[a].y - hand[b].y);
       const dx = hand ? hand[8].x - hand[5].x : 0;
       const pointing = hand && Math.abs(dx) > 2 * Math.abs(hand[8].y - hand[5].y) && far(12, 9) < far(8, 5) * 0.6;
-      const pose = pointing ? (dx < 0 ? "next" : "previous") : "";
-      $("gestures").textContent = { next: "👉", previous: "👈" }[pose] || (hand ? "🖐️" : "✋");
+      const thumb = { Thumb_Up: "bnext", Thumb_Down: "bprevious" }[result.gestures[0]?.[0]?.categoryName];
+      const pose = pointing ? (dx < 0 ? "next" : "previous") : thumb || "";
+      $("gestures").textContent = { next: "👉", previous: "👈", bnext: "👍", bprevious: "👎" }[pose] || (hand ? "🖐️" : "✋");
       if (pose !== held) [held, since, fired] = [pose, now, false];
       if (!fired && now - since > 300 && pose) {
-        stepChange(pose === "next" ? 1 : -1);
+        stepChange(pose.endsWith("next") ? 1 : -1, pose.startsWith("b"));
         fired = true;
       }
       requestAnimationFrame(tick);

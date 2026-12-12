@@ -50,8 +50,9 @@ class Editor:
                 " | silent! lua pcall(DiffFold, true); pcall(ChangeComments, true); pcall(ChangeNotes, true)<CR>")
         subprocess.run(["nvim", "--server", str(socket), "--remote-send", keys], capture_output=True, check=False)
 
-    def step(self, direction: int) -> None:
-        keys = f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:silent! lua StepChange({direction})<CR>"
+    def step(self, direction: int, buffer: bool = False) -> None:
+        move = ("bnext" if direction > 0 else "bprevious") if buffer else f"silent! lua StepChange({direction})"
+        keys = f"<C-\\><C-N>:lua {FOCUS_CODE_WINDOW}<CR>:{move}<CR>"
         subprocess.run(["nvim", "--server", str(self.workspace.nvim_socket), "--remote-send", keys], capture_output=True, check=False)
 
     def cursor(self) -> dict:

@@ -55,7 +55,7 @@ async def changes(request: Request) -> JSONResponse:
 
 async def step(request: Request) -> Response:
     entry = json.loads((REGISTRY / f"{request.path_params['session']}.json").read_text())
-    Editor(Workspace.of(Path(entry["worktree"]))).step(int(request.path_params["direction"]))
+    Editor(Workspace.of(Path(entry["worktree"]))).step(int(request.path_params["direction"]), "buffer" in request.query_params)
     return Response(status_code=204)
 
 
