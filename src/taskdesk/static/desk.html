@@ -272,6 +272,7 @@ async function load() {
   }, delay));
   $("changes").hidden = $("gestures").hidden = !current;
   $("changes").onclick = async () => {
+    $("tab-graph").click();
     const answer = await fetch(`/_taskdesk/changes/${id}`, { method: "POST" });
     const changed = answer.ok && await answer.json();
     $("alert").textContent = changed ? `${changed.changed.length} ficheros cambiados, ${changed.highlighted} nodos resaltados` : `Cambios falló: ${answer.status}`;
