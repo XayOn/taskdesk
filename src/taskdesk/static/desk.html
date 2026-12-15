@@ -106,6 +106,8 @@
   <span id="title"></span>
   <span id="phase"></span>
   <button id="resume" class="text" hidden>Reanudar en Run</button>
+  <button id="stop" class="text" hidden title="Para el agente; la sesión sigue en la lista">Parar</button>
+  <button id="drop" class="text" hidden title="Para el agente y quita la sesión de la lista; el worktree se queda">Borrar</button>
   <button id="changes" class="text" hidden title="Abre los cambios en el editor y los resalta en el grafo">Cambios</button>
   <span id="alert"></span>
   <span id="state"></span>
@@ -201,7 +203,8 @@ async function sidebar() {
   const live = new Set(runs.map((r) => r.sessionId));
   const working = new Set(runs.filter((r) => r.status === "running" || r.status === "spawning").map((r) => r.sessionId));
   const known = new Map(all.map((s) => [s.id, s]));
-  const ids = [desk.master, ...all.filter((s) => s.id !== desk.master && (s.prompt_preview || live.has(s.id) || tasks.has(s.id))).map((s) => s.id)];
+  const hidden = new Set(desk.hidden);
+  const ids = [desk.master, ...all.filter((s) => s.id !== desk.master && !hidden.has(s.id) && (s.prompt_preview || live.has(s.id) || tasks.has(s.id))).map((s) => s.id)];
   shown ||= ids[1];
   if (shown && !ids.includes(shown)) ids.push(shown);
   const today = new Date().toDateString();
@@ -250,6 +253,17 @@ async function load() {
     requestAnimationFrame(() => { $("terminal").style.width = ""; });
   }, delay));
   $("changes").hidden = $("gestures").hidden = !current;
+  const mine = runs.filter((r) => r.sessionId === id);
+  const kill = () => Promise.all(mine.map((r) => fetch(`/api/run/${r.id}`, { method: "DELETE" })));
+  $("stop").hidden = !mine.some((r) => r.status === "running" || r.status === "spawning");
+  $("stop").onclick = async () => { await kill(); load(); };
+  $("drop").hidden = id === desk.master;
+  $("drop").onclick = async () => {
+    if (!confirm(`¿Borrar «${labels.get(id) || id}» de la lista? Se para si está trabajando; el worktree se queda.`)) return;
+    await kill();
+    await fetch(`/_taskdesk/forget/${id}`, { method: "POST" });
+    location.search = "";
+  };
   $("changes").onclick = async () => {
     const answer = await fetch(`/_taskdesk/changes/${id}`, { method: "POST" });
     const changed = answer.ok && await answer.json();

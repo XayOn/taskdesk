@@ -22,6 +22,7 @@ from taskdesk.workspace import ASKS, FOCUS, MONITOR, REGISTRY, ROOT, RUNTIME, Ta
 
 MASTER = REGISTRY.parent / "master"
 USAGE = REGISTRY.parent / "usage.json"
+HIDDEN = REGISTRY.parent / "hidden"
 MASTER_PROMPT = (
     "Eres la sesión maestra de taskdesk. No programas, coordinas las demás sesiones con agent_list, agent_start, "
     "agent_say, agent_read y agent_show (para llevarme a una sesión) del MCP taskdesk; para empezar una tarea usa agent_start con el repo y el prompt «/task N». "
@@ -50,7 +51,17 @@ async def sessions(_: Request) -> JSONResponse:
             entry["ua_url"], entry["ua_error"] = None, str(error)
     return JSONResponse({"sessions": entries, "ttyd": TTYD, "root": str(ROOT),
                          "master": MASTER.read_text() if MASTER.exists() else None,
-                         "asks": {p.stem: json.loads(p.read_text()) for p in ASKS.glob("*.json")}})
+                         "asks": {p.stem: json.loads(p.read_text()) for p in ASKS.glob("*.json")},
+                         "hidden": HIDDEN.read_text().split() if HIDDEN.exists() else []})
+
+
+async def forget(request: Request) -> JSONResponse:
+    """Drop a session from the desk; its worktree, branch and Agent Monitor history stay."""
+    session = request.path_params["session"]
+    (REGISTRY / f"{Path(session).name}.json").unlink(missing_ok=True)
+    with HIDDEN.open("a") as hidden:
+        hidden.write(session + "\n")
+    return JSONResponse({"ok": True})
 
 
 async def usage(_: Request) -> JSONResponse:
@@ -184,6 +195,7 @@ app = Starlette(routes=[
     Route("/_taskdesk/ask/{session}", pending, methods=["GET", "POST"]),
     Route("/_taskdesk/changes/{session}", changes, methods=["POST"]),
     Route("/_taskdesk/step/{session}/{direction}", step, methods=["POST"]),
+    Route("/_taskdesk/forget/{session}", forget, methods=["POST"]),
     Route("/_taskdesk/{name:path}", lambda r: FileResponse(STATIC / Path(r.path_params["name"]).name,
                                                            headers={"Cache-Control": "no-cache"})),
     WebSocketRoute("/ws", monitor_socket),
