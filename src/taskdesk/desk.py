@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 from urllib.parse import urlparse
 from collections import Counter
 from pathlib import Path
@@ -18,7 +19,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
 from taskdesk.viewer import PUBLIC, Viewer
-from taskdesk.workspace import ASKS, FOCUS, MONITOR, REGISTRY, ROOT, RUNTIME, TaskError, Workspace
+from taskdesk.workspace import ASKS, FOCUS, MONITOR, REGISTRY, ROOT, RUNTIME, TaskError, Workspace, git
 
 MASTER = REGISTRY.parent / "master"
 USAGE = REGISTRY.parent / "usage.json"
@@ -31,6 +32,8 @@ MASTER_PROMPT = (
 TTYD = os.environ.get("TASKDESK_TTYD", "http://127.0.0.1:7681")
 WHISPER = os.environ.get("TASKDESK_STT", "http://127.0.0.1:2022")
 LANGUAGE = os.environ.get("TASKDESK_STT_LANGUAGE", "es")
+# owner/repo where the task issues live; else each repo's own origin.
+ISSUE_REPO = os.environ.get("TASKDESK_ISSUE_REPO")
 STATIC = Path(__file__).parent / "static"
 BAR = b'<script src="/_taskdesk/bar.js"></script></body>'
 HOP = {"host", "content-length", "transfer-encoding", "connection", "accept-encoding", "content-encoding"}
@@ -45,6 +48,11 @@ async def sessions(_: Request) -> JSONResponse:
         workspace = Workspace.of(Path(entry["worktree"]))
         entry["marks"] = Counter(line.split("\t")[1] for tsv in workspace.review.rglob("*.tsv")
                                  for line in tsv.read_text().splitlines() if "\t" in line)
+        try:
+            slug = ISSUE_REPO or re.sub(r"^.*github\.com[:/]|\.git$", "", git(workspace.main, "remote", "get-url", "origin"))
+            entry["issue_url"] = f"https://github.com/{slug}/issues/{entry['task']}" if str(entry.get("task")).isdigit() else None
+        except TaskError:
+            entry["issue_url"] = None
         try:
             entry["ua_url"] = await asyncio.to_thread(Viewer(workspace).open)
         except TaskError as error:

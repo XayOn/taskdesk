@@ -14,6 +14,7 @@
   #title { color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 40ch; }
   #phase { padding: 3px 10px; border-radius: 999px; background: #1e2a44; color: #93c5fd; font-size: 12px; font-weight: 600; white-space: nowrap; }
   #phase:empty { display: none; }
+  #issue { color: #93c5fd; text-decoration: none; font-size: 16px; }
   #alert { flex: 1; text-align: right; color: #fbbf24; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #state { color: #9ca3af; font-size: 12px; }
   header .text { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #2f3b57; background: transparent; }
@@ -104,6 +105,7 @@
 <header>
   <strong id="task"></strong>
   <span id="title"></span>
+  <a id="issue" target="_blank" rel="noopener" title="Abrir en GitHub" hidden>↗</a>
   <span id="phase"></span>
   <button id="resume" class="text" hidden>Reanudar en Run</button>
   <button id="stop" class="text" hidden title="Para el agente; la sesión sigue en la lista">Parar</button>
@@ -253,6 +255,8 @@ async function load() {
     requestAnimationFrame(() => { $("terminal").style.width = ""; });
   }, delay));
   $("changes").hidden = $("gestures").hidden = !current;
+  $("issue").hidden = !current?.issue_url;
+  if (current?.issue_url) $("issue").href = current.issue_url;
   const mine = runs.filter((r) => r.sessionId === id);
   const kill = () => Promise.all(mine.map((r) => fetch(`/api/run/${r.id}`, { method: "DELETE" })));
   $("stop").hidden = !mine.some((r) => r.status === "running" || r.status === "spawning");
