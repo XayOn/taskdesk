@@ -133,4 +133,8 @@ def agent_read(run: str, last: int = 3) -> list[str]:
 
 
 def main() -> None:
-    mcp.run()
+    if port := os.environ.get("TASKDESK_MCP_PORT"):
+        mcp.settings.host, mcp.settings.port, mcp.settings.transport_security = "0.0.0.0", int(port), None
+        mcp.run("streamable-http")
+    else:
+        mcp.run()
