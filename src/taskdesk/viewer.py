@@ -1,7 +1,9 @@
 import json
 import os
 import re
+import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -14,6 +16,8 @@ VIEWER = Path(os.environ.get(
     "TASKDESK_UA_VIEWER",
     Path.home() / "devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs",
 ))
+# The dashboard as the browser reaches it when the desk proxies it (desk.ua), else 127.0.0.1.
+PUBLIC = os.environ.get("TASKDESK_UA_PUBLIC", "").rstrip("/")
 LEVELS = ["issue", "unseen", "ok"]
 NOTE = re.compile(r"- \*\*L(\d+)(?:-(\d+))?\*\*:?\s*(.*)")
 SUB_NOTE = re.compile(r"\s+- (.*)")
@@ -42,19 +46,23 @@ class Viewer:
             raise TaskError(f"no graph in {self.graph.parent}: run /understand")
         info = self.info()
         if not info:
-            self.workspace.viewer_info.unlink(missing_ok=True)
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+            token = secrets.token_hex(16)
+            self.workspace.viewer_info.write_text(json.dumps({"origin": f"http://127.0.0.1:{port}", "token": token}))
             opener = f"{Path(sys.executable).parent / 'taskdesk'} open \"$1\" \"$2\""
             log = (self.workspace.viewer_info.parent / f"ua-viewer-{self.workspace.path.name}.log").open("w")
-            subprocess.Popen(["node", str(VIEWER), str(self.workspace.path), "--port", "0", "--no-open", *owner()],
-                             env={**os.environ, "UA_EDITOR_CMD": opener}, stdout=log, stderr=log,
-                             stdin=subprocess.DEVNULL, start_new_session=True)
+            subprocess.Popen(["node", str(VIEWER), str(self.workspace.path), "--port", str(port), "--no-open"],
+                             env={**os.environ, "UA_EDITOR_CMD": opener, "UNDERSTAND_ACCESS_TOKEN": token},
+                             stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
             for _ in range(50):
                 if info := self.info():
                     break
                 time.sleep(0.2)
             else:
                 raise TaskError("UA viewer did not start")
-        return f"{info['origin']}/?token={info['token']}"
+        return f"{PUBLIC or info['origin']}/?token={info['token']}"
 
     def close(self) -> None:
         subprocess.run(["pkill", "-f", f"[v]iewer\\.mjs {self.workspace.path}( |$)"], check=False)
@@ -121,12 +129,3 @@ class Viewer:
             self.send(info, {"type": "move_to", "nodeId": f"file:{moved_to}"})
         return len(ids)
 
-
-def owner() -> list[str]:
-    pid = os.getppid()
-    while pid > 1:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-        if stat[stat.index("(") + 1:stat.rindex(")")] == "claude":
-            return ["--owner-pid", str(pid)]
-        pid = int(stat[stat.rindex(")") + 2:].split()[1])
-    return []

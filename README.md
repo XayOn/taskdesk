@@ -45,6 +45,7 @@ Open http://127.0.0.1:4830: the monitor, with a "Espacio de trabajo" button.
 | `TASKDESK_HOST` / `TASKDESK_PORT` | `127.0.0.1` / `4830` |
 | `TASKDESK_ROOT` (where "Nueva" starts sessions; `repos` lists its git repos) | `~/devel` |
 | `TASKDESK_UA_VIEWER` | `~/devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs` |
+| `TASKDESK_UA_PUBLIC` (the desk proxies every UA dashboard on this URL's host, for a remote browser) | unset: `http://127.0.0.1:<port>` |
 
 Each session that starts or resumes a task writes
 `~/.local/state/taskdesk/sessions/<session id>.json` (worktree, tmux session,
