@@ -1,6 +1,6 @@
 ---
 name: task
-description: Start or resume work on a GitHub task (or a free-text one, creating its issue first) in its own worktree, with its own nvim and Understand Anything view. Use for "/task <number>" or when the user says "start task N" / "empieza la tarea N" / "sigue con la tarea N" / "continúa con N" / "retoma N".
+description: Start or resume work on a GitHub task (or a free-text one, creating its issue first) in its own worktree, with its own live nvim and an Archify plan. Use for "/task <number>" or when the user says "start task N" / "empieza la tarea N" / "sigue con la tarea N" / "continúa con N" / "retoma N".
 argument-hint: "<issue-number> | \"<what to do>\""
 ---
 
@@ -12,11 +12,18 @@ Three tools, no `gh`, no bare `git`, no shell scripts:
 - **git MCP** (`git`, every call with `repo_path=$WT`): `git_status`,
   `git_diff`, `git_add`, `git_commit`, `git_log`, `git_show`.
 - **taskdesk MCP**: `task_start`, `task_resume`, `task_push`, `task_done`,
-  `task_highlight`, `task_open`, `repos`. Load them once with ToolSearch
-  `"+taskdesk task"`. An error means stop and read it. Session not inside a
-  git repo (e.g. started in the workspace root)? Pick the repo from `repos`
-  (ask with AskUserQuestion if the user didn't name it) and pass `repo=` to
-  every task tool.
+  `task_plan`, `task_open`, `task_changes`, `repos`, `ask`. Load them once with
+  ToolSearch `"+taskdesk task"`. An error means stop and read it. Session not
+  inside a git repo (e.g. started in the workspace root, as cards are)? Pick
+  the code repo from `repos` with what the issue says (labels, paths, the
+  component it names; the issue may live in another repo than the code). Ask
+  only if two repos fit equally. Pass `repo=` to every task tool.
+
+On the desk (sessions run by taskdesk) there are also the `desk` tools:
+`show` puts an Archify HTML diagram or an image in the conversation, and
+`report` sends a short text (and its diagram) to the master session, which
+tells the user. The desk only shows your text, diagrams and images; reasoning
+and tool calls stay folded, so say what matters in text.
 
 Checks are the one command: `uv run --quiet --project ${CLAUDE_SKILL_DIR}/../.. taskdesk check <N>`,
 from the repo's main checkout, Bash with `run_in_background: true`. JSON out,
@@ -42,67 +49,82 @@ any edit.
    answers with commits? Go to **Resume**. It fails (no worktree)?
    `task_start(N, "<feat|fix>/<N>-<slug>", title)`: `fix` if the issue is
    a bug, else `feat`; slug 2-4 kebab-case words from the title. It creates the
-   worktree off `origin/staging` (or renames a fresh `claude -w` one), copies
-   `.ua` with auto-update, opens nvim in tmux session `<repo>-<N>` and the
-   dashboard, and registers both for this session in the desk. `WT` = its
-   `worktree`. Give the user its `tmux` and `dashboard`.
+   worktree off `origin/staging` (or renames a fresh `claude -w` one), opens
+   nvim in tmux session `<repo>-<N>` and registers it for this session in the
+   desk (the desk shows that nvim live beside this conversation). `WT` = its
+   `worktree`.
 3. Code index: codebase-memory `list_projects`; if no project's root is `$WT`,
-   `index_repository(repo_path=$WT, persistence=true)`. Every code lookup uses
-   that project (`search_graph`, `get_code_snippet`, `search_code`,
-   `trace_path`) or Grep/Read, never grep or `sed -n` in Bash.
+   `index_repository(repo_path=$WT, persistence=true)`. Code tools, in this
+   order (never grep or `sed -n` in Bash):
+   - **Orient** (where is it, who calls what, what a change touches):
+     codebase-memory on that project (`search_graph`, `trace_path`,
+     `get_code_snippet`, `search_code`, `detect_changes`).
+   - **Exact references** of a symbol right before changing it: the `LSP`
+     tool (Claude Code code-intelligence plugins) or Serena
+     `find_referencing_symbols`.
+   - **Edit** a whole function or class: Serena's symbolic tools
+     (`replace_symbol_body`, `insert_after_symbol`, `rename_symbol`); small
+     edits with Edit.
+   - **Long output** (tests, logs, big JSON, web pages): context-mode
+     (`ctx_execute`, `ctx_search`) so it doesn't fill the context.
+   - After each edit, check the LSP diagnostics.
 
 ## Resume: the task is already started
 
-`task_resume(N, title)` reopens nvim and the dashboard, highlights every changed file,
-and returns commits, uncommitted files, changed files and `stale_notes`. Then:
+`task_resume(N, title)` reopens nvim and returns commits, uncommitted files, changed files and `stale_notes`. Then:
 
 1. Index (Set up step 3).
 2. Write each stale note (`<git-dir>/ua-notes/<path>.md`, same template the
    edit hook gives).
 3. `task_open(N, <first changed file>)`.
 4. Reply **Task** (one line), **Hecho** (from the commits, plain words),
-   **Falta**, and ask with AskUserQuestion "¿Sigo con <next item>?". Then 4. Work.
+   **Falta**, and ask with AskUserQuestion "¿Sigo con <next item>?". Then 3. Work.
 
-## 2. Read the task
+## 2. Plan (automatic, no questions until the OK)
 
-Reply with:
+Opening a card on the desk starts here without the user typing anything, so
+the plan comes first and short. Find the places with codebase-memory, and
+confirm the exact references with LSP or Serena, never guessed. Then reply with, at most 5 lines in all:
 
-- **🎯 Tarea:** one line.
-- **✅ Hecho cuando:** 1-3 bullets, testable.
-- **📍 Dónde:** the files/functions to change, found with codebase-memory
-  (`search_graph`, `trace_path`), never guessed. One bullet each, `path` in
-  backticks: ✨ new, ✏️ changes, 🗑️ goes.
-- **❓ Dudas:** only if they block; otherwise omit.
+- **🎯** one line: what changes, said plainly.
+- **📍** the places, one short bullet each, `path` in backticks: ✨ new,
+  ✏️ changes, 🗑️ goes.
+- **❓** only a blocking doubt; otherwise omit.
 
-## 3. Show where
+**Diagram.** With the Archify skill, draw the proposal as one architecture
+diagram: the union of before and after. Components are the modules or files
+the plan touches plus their direct neighbours; mark new ones as added, removed
+ones as removed, changed ones as changed. Every component carries `sources`
+(`path`, `line`) relative to `$WT`, so a click opens it in nvim. Write the
+JSON and the HTML side by side in `<git-dir>/archify/plan.json` and
+`plan.html` (same name), then `show(<the html>, "Plan")`. Archify missing or
+failing: skip the diagram and say so in one line.
 
-`task_highlight(N, targets=[<file or file:function>...], related=[<direct callers>...], plan=true)`.
-Targets = the places from **Where**, as paths (`plan=true` keeps them as the
-plan the changes are later compared with). `missing` for new code: highlight
-the file instead. Say how many were found.
+`task_plan(N, targets=[<file or file:function>...])` keeps the places as the
+plan the changes are later compared with and opens them in nvim.
 
-The user must see the plan of step 2 with the question. With taskdesk's `ask`
-(sessions without AskUserQuestion) pass the whole plan as `detail`; with
-AskUserQuestion write it in your reply first. Ask "¿Empiezo con este plan?": "Sí, empieza"
-(Recommended) / "Cambia el plan" / "Para". Only "Sí" goes on. From here the
+On the desk, `report(text=<the plan, 3-5 lines, starting «#N: …»>, diagram=<the html>)`
+so the master tells the user. Then ask "¿Empiezo con este plan?": "Sí, empieza"
+(Recommended) / "Cambia el plan" / "Para", with taskdesk's `ask` (pass the
+plan as `detail`) where AskUserQuestion is not available. Only "Sí" goes on. From here the
 flow runs by itself up to the next question: never ask the user to launch a
 review.
 
-## 4. Work: subagent rounds
+## 3. Work: subagent rounds
 
 You (the lead) don't edit code and never block. Each subagent (Agent tool) runs
 in the background; start the next stage when the notifications of the one
 before have all arrived, talking to the user meanwhile. Each brief is
 self-contained: `$WT`, issue number + one-line task, the approved **Where**,
 base = `base` from `task_resume`, the three-tools rule above, the
-codebase-memory project name of `$WT` (code is read with it, Read or Grep; Bash
+codebase-memory project name of `$WT` (code tools as in Set up step 3; Bash
 reads of code are blocked by a hook), and its stage below. Restate the round to
 the user between stages ("Ronda 1: implementación hecha, ahora simplificación").
 
 1. **Implement** (`general-purpose`). Make the change in `$WT` with
    Edit/Write, per the repo's CLAUDE.md and "MENOS ES MÁS". Write or update the
    tests it needs but **run no test, linter or type checker**. Before editing a
-   different function call `task_highlight(N, [<file:function>])`. After each
+   different file call `task_open(N, <file>)`. After each
    edit the hook asks for the file's change note: write it. Commit per isolated
    change with git MCP `git_add` + `git_commit`, `type(scope): description`, no
    Co-authored-by/Generated/Claude-Session lines. Round 2+: add what stage 4
@@ -123,9 +145,15 @@ the user between stages ("Ronda 1: implementación hecha, ahora simplificación"
    - **Checks**: the check command above, yourself, in the background.
    - **Plan**: `task_changes(N)` yourself; its `unplanned` and `untouched` are
      the deviation from the plan.
+   - **Before/after**: Archify Code Analysis on the task's commits,
+     `archify code-analysis prepare $WT --base <base, 40 chars> --head <HEAD, 40 chars> --language <py|ts|…> --out <git-dir>/archify/review`
+     (more than ~32 changed files: add `--scope <dir>`), yourself, in the
+     background; then `show(<git-dir>/archify/review/analysis/repo.analysis.html, "Antes / después")`.
+     It is a reading aid, not a verdict: flag only what it shows as a new
+     cycle or a broken layer rule.
 4. **Only if something is flagged** (a rule `issue`, a coverage `issue` or
-   `unseen`, a failing check, or a deviation): nvim and the graph are already
-   on the changes, and `Espacio r`, «siguiente» or a gesture now walk only the
+   `unseen`, a failing check, or a deviation): nvim is already on the
+   changes, and `Espacio r`, «siguiente» or a gesture now walk only the
    flagged hunks. Say in one line how many there are of each kind and ask with
    AskUserQuestion "¿Qué hago con lo marcado?": "Arregla lo rojo"
    (Recommended) / "Está bien así" / "Para". The user may also answer by voice
@@ -142,11 +170,11 @@ Max 3 rounds. Still flagged: show what is left and ask with AskUserQuestion
 ("Otra ronda" / "Lo miro yo" / "Para"). Done: one line of what now works + the
 PR URL.
 
-## 5. Clean up (after the PR is pushed)
+## 4. Clean up (after the PR is pushed)
 
 `task_done(N)`. It fails, removing nothing, if anything is uncommitted or not
-on `origin/<branch>`: tell the user and stop. Else it closes the dashboard and
-nvim and removes the worktree; the branch stays.
+on `origin/<branch>`: tell the user and stop. Else it closes nvim and removes
+the worktree; the branch stays.
 
-Hooks fire for subagent edits too. Never open test files in nvim or highlight
-them in UA (hooks skip them, no notes for tests).
+Hooks fire for subagent edits too (and for Serena's editing tools). Never open
+test files in nvim (hooks skip them, no notes for tests).

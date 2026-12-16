@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 import re
@@ -11,7 +10,6 @@ ROOT = Path(os.environ.get("TASKDESK_ROOT", Path.home() / "devel")).expanduser()
 REGISTRY = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "taskdesk/sessions"
 FOCUS = REGISTRY.parent / "focus"
 ASKS = REGISTRY.parent / "asks"
-MONITOR = os.environ.get("TASKDESK_MONITOR", "http://127.0.0.1:4820")
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 TEST_FILE = re.compile(r"(^|/)tests?/|(^|/)test_|_test\.|\.spec\.|\.test\.")
 
@@ -65,10 +63,6 @@ class Workspace:
         return RUNTIME / f"nvim-{self.repo}{suffix}.sock"
 
     @property
-    def viewer_info(self) -> Path:
-        return RUNTIME / f"ua-viewer-{hashlib.sha1(str(self.path).encode()).hexdigest()[:12]}.json"
-
-    @property
     def plan(self) -> Path:
         return Path(git(self.path, "rev-parse", "--absolute-git-dir")) / "ua-plan.json"
 
@@ -98,10 +92,10 @@ class Workspace:
     def changed(self) -> list[str]:
         return [f for f in git(self.path, "diff", "--name-only", self.base).splitlines() if not TEST_FILE.search(f)]
 
-    def register(self, session_id: str, ua_url: str | None) -> None:
+    def register(self, session_id: str) -> None:
         REGISTRY.mkdir(parents=True, exist_ok=True)
         entry = {"session_id": session_id, "task": self.task, "repo": self.repo, "worktree": str(self.path),
-                 "tmux": self.tmux, "nvim_socket": str(self.nvim_socket), "ua_url": ua_url}
+                 "tmux": self.tmux, "nvim_socket": str(self.nvim_socket)}
         (REGISTRY / f"{session_id}.json").write_text(json.dumps(entry))
 
     def unregister(self) -> None:

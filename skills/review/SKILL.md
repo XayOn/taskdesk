@@ -12,8 +12,9 @@ never through Bash.
 What matters is coverage, not confidence. For each hunk decide one of:
 
 - `ok`: you checked it and say how: a test that exercises it (name it), a
-  trace of its callers with `trace_path`, or the UA graph (`.ua/knowledge-graph.json`
-  shows what depends on it). "Looks right" is not a check.
+  trace of its callers with `trace_path` (or Serena's `find_referencing_symbols`),
+  or the Archify before/after analysis of the task, if there is one under
+  `<git-dir>/archify/review`. "Looks right" is not a check.
 - `unseen`: you did not or could not verify it. No test covers it, its callers
   fan out too far to follow, or it strays from the task's plan. Say which.
 - `issue`: there is a problem. Say what it is in one line.
@@ -29,5 +30,7 @@ it whole, one line per hunk:
 ```
 
 nvim paints each hunk green, amber or red in the gutter as soon as the file is
-written. Then reply with the `issue` hunks first (file:line and the problem),
+written. Walk the hunks in order while you write them: `task_open(N, <path>, <line>)`
+on each, so the user follows the review live in the desk's nvim, and say one
+line per hunk (its level and why) as you go. Then reply with the `issue` hunks first (file:line and the problem),
 then how many are `unseen`, then how many `ok`. Nothing else.

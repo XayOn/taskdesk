@@ -3,13 +3,23 @@
     "PreToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "uv run --quiet --project \"${CLAUDE_PLUGIN_ROOT}\" taskdesk hook bash-guard" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --project \"${CLAUDE_PLUGIN_ROOT}\" taskdesk hook bash-guard"
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "uv run --quiet --project \"${CLAUDE_PLUGIN_ROOT}\" taskdesk hook edited" }]
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|mcp__.*serena.*__(replace_symbol_body|insert_after_symbol|insert_before_symbol|rename_symbol|replace_content|replace_regex|replace_lines|insert_at_line|delete_lines|create_text_file)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --project \"${CLAUDE_PLUGIN_ROOT}\" taskdesk hook edited"
+          }
+        ]
       }
     ]
   }

@@ -1,11 +1,13 @@
 {
   "name": "taskdesk",
-  "owner": { "name": "XayOn" },
+  "owner": {
+    "name": "XayOn"
+  },
   "plugins": [
     {
       "name": "taskdesk",
       "source": "./",
-      "description": "One worktree, tmux nvim and Understand Anything dashboard per task, for Claude Code agents"
+      "description": "/task and /pr-review in one worktree and live nvim per task; agents run with the Claude Agent SDK; a web desk with GitHub Project cards, the agent's conversation beside its nvim, Archify diagrams and a voice call with the master"
     }
   ]
 }

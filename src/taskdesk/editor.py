@@ -22,6 +22,13 @@ CURSOR = ('local function code(w) local b = vim.api.nvim_win_get_buf(w) return v
           'table.concat(vim.api.nvim_buf_get_lines(b, first - 1, math.min(last, first + 30), false), "\\n") }')
 
 
+# claudecode.nvim (coder/claudecode.nvim), if the user's nvim has it: start its server and return its port, which the
+# runner passes to the agent's claude as CLAUDE_CODE_SSE_PORT so the agent's IDE is this task's nvim.
+IDE_PORT = ("local ok, c = pcall(require, 'claudecode') if not ok then return 0 end "
+            "if not c.state.initialized then pcall(c.setup, {}) end "
+            "if not c.state.server then pcall(c.start, false) end return c.state.port or 0")
+
+
 class Editor:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
@@ -61,6 +68,11 @@ class Editor:
         file, first, last, code = json.loads(done.stdout)
         span = f"{first}-{last}" if last > first else str(first)
         return {"at": f"{Path(file).relative_to(self.workspace.path)}:{span}", "code": code}
+
+    def ide_port(self) -> int | None:
+        done = subprocess.run(["nvim", "--server", str(self.workspace.nvim_socket), "--remote-expr",
+                               f"luaeval('(function() {IDE_PORT} end)()')"], capture_output=True, text=True, check=False)
+        return int(done.stdout) if done.returncode == 0 and done.stdout.strip().isdigit() and int(done.stdout) else None
 
     def open(self, file: Path, line: int | None = None) -> None:
         socket = self.workspace.nvim_socket
