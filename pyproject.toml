@@ -1,10 +1,10 @@
 [project]
 name = "taskdesk"
 dynamic = ["version"]
-description = "One worktree, tmux nvim and Understand Anything dashboard per task, for Claude Code agents"
+description = "One worktree and live nvim per task, agents run with the Claude Agent SDK, and a web desk with voice"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["mcp>=1.10,<2", "httpx", "starlette", "uvicorn", "websockets>=14"]
+dependencies = ["mcp>=1.10,<2", "httpx", "starlette", "uvicorn[standard]", "claude-agent-sdk>=0.2"]
 
 [project.scripts]
 taskdesk = "taskdesk.cli:main"

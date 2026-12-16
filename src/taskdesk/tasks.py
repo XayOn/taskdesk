@@ -5,7 +5,6 @@ import subprocess
 from pathlib import Path
 
 from taskdesk.editor import Editor
-from taskdesk.viewer import Viewer
 from taskdesk.workspace import RUNTIME, TaskError, Workspace, base_ref, git
 
 CHECKS =(["uv", "run", "ruff", "check", "."], ["uv", "run", "mypy"], ["uv", "run", "pytest", "-q"])
@@ -34,18 +33,14 @@ class Tasks:
             subprocess.Popen(["uv", "sync", "--all-packages", "--all-extras"], cwd=workspace.path, stdout=log, stderr=log,
                              stdin=subprocess.DEVNULL, start_new_session=True)
         Editor(workspace).ensure()
-        try:
-            ua_url, ua_error = Viewer(workspace).open(), None
-        except TaskError as error:
-            ua_url, ua_error = None, str(error)
         if session := os.environ.get("CLAUDE_CODE_SESSION_ID"):
-            workspace.register(session, ua_url)
+            workspace.register(session)
             entry = json.dumps({"type": "custom-title", "customTitle": f"#{workspace.task} {title}", "sessionId": session})
             for transcript in Path.home().glob(f".claude/projects/*/{session}.jsonl"):
                 with transcript.open("a") as handle:
                     handle.write(entry + "\n")
         return {"worktree": str(workspace.path), "branch": git(workspace.path, "branch", "--show-current"),
-                "tmux": f"tmux attach -t {workspace.tmux}", "dashboard": ua_url or ua_error}
+                "tmux": f"tmux attach -t {workspace.tmux}"}
 
     def start(self, number: str, branch: str, title: str) -> dict:
         git(self.main, "fetch", "-q", "origin")
@@ -70,8 +65,7 @@ class Tasks:
                 "uncommitted": [s for s in git(workspace.path, "status", "--short").splitlines() if not s.endswith(".ua/")],
                 "changed": changed,
                 "stale_notes": [f for f in changed if (workspace.path / f).exists() and not (
-                    (notes / f"{f}.md").exists() and (notes / f"{f}.md").stat().st_mtime > (workspace.path / f).stat().st_mtime)],
-                "highlighted": Viewer(workspace).show_changes()}
+                    (notes / f"{f}.md").exists() and (notes / f"{f}.md").stat().st_mtime > (workspace.path / f).stat().st_mtime)]}
 
     def changes(self, number: str) -> dict:
         workspace = self.find(number)
@@ -79,9 +73,19 @@ class Tasks:
         if changed:
             Editor(workspace).review([workspace.path / f for f in changed])
         planned = workspace.planned
-        return {"changed": changed, "highlighted": Viewer(workspace).show_changes(changed[0] if changed else None),
-                **({"unplanned": [f for f in changed if f not in planned],
+        return {"changed": changed, **({"unplanned": [f for f in changed if f not in planned],
                     "untouched": sorted(planned - set(changed))} if planned else {})}
+
+    def plan(self, number: str, targets: list[str]) -> dict:
+        """Keep `targets` (path or path:function) as the approved plan and open their files in the task's nvim."""
+        workspace = self.find(number)
+        workspace.plan.write_text(json.dumps(targets))
+        files = list(dict.fromkeys(workspace.path / t.split(":")[0] for t in targets))
+        found = [f for f in files if f.is_file()]
+        for file in found[::-1]:
+            Editor(workspace).open(file)
+        return {"opened": [str(f.relative_to(workspace.path)) for f in found],
+                "new": [str(f.relative_to(workspace.path)) for f in files if not f.is_file()]}
 
     def check(self, number: str) -> list[dict]:
         workspace = self.find(number)
@@ -117,7 +121,6 @@ class Tasks:
             raise TaskError(f"task {number} resolves to the main checkout")
         if left := self.unfinished(workspace):
             raise TaskError(f"worktree kept, {left}")
-        Viewer(workspace).close()
         Editor(workspace).close()
         workspace.unregister()
         git(self.main, "worktree", "remove", "--force", str(workspace.path))

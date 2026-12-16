@@ -7,7 +7,7 @@ from taskdesk.editor import Editor
 from taskdesk.tasks import Tasks
 from taskdesk.workspace import TaskError, Workspace
 
-USAGE = "usage: taskdesk hook <edited|bash-guard> | open <file> [line] | check <N> | desk"
+USAGE = "usage: taskdesk hook <edited|bash-guard> | open <file> [line] | check <N> | desk | ttyd-index [out]"
 
 
 def main() -> None:
@@ -27,5 +27,8 @@ def main() -> None:
         case ["desk"]:
             from taskdesk.desk import serve
             serve()
+        case ["ttyd-index", *out]:
+            from taskdesk.terminal import write_index
+            print(write_index(Path(out[0]) if out else None))
         case _:
             sys.exit(USAGE)

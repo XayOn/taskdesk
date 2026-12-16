@@ -1,8 +1,10 @@
 {
   "name": "taskdesk",
-  "version": "0.1.27",
-  "description": "/task: one worktree, tmux nvim and Understand Anything dashboard per task; MCP tools for agents; a desk that puts terminal, chat and graph of each agent side by side in front of Claude Code Agent Monitor",
-  "author": { "name": "XayOn" },
+  "version": "0.2.0",
+  "description": "/task and /pr-review in one worktree and live nvim per task; agents run with the Claude Agent SDK; a web desk with GitHub Project cards, the agent's conversation beside its nvim, Archify diagrams and a voice call with the master",
+  "author": {
+    "name": "XayOn"
+  },
   "repository": "https://github.com/XayOn/taskdesk",
   "license": "MIT"
 }

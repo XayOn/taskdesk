@@ -2,385 +2,474 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>taskdesk</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 200px minmax(0, 1fr); background: #0d1017; color: #e5e7eb; font: 14px Inter, system-ui, sans-serif; }
+  :root { --bg: #0f1115; --panel: #13161b; --raised: #1b1f26; --line: #262b33; --edge: #3a414b; --text: #e6e8eb; --soft: #c9cfd6;
+    --mute: #9aa3ad; --amber: #e8a33d; --amber-text: #f3c67f; --blue: #5aa9ff; --red: #f2a59f; --mono: "JetBrains Mono", monospace; }
+  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 280px minmax(0, 1fr); background: var(--bg); color: var(--text); font: 14px Inter, system-ui, sans-serif; }
   button { font: inherit; color: inherit; cursor: pointer; }
-  header { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #222838; min-width: 0; }
-  #task { font-size: 15px; white-space: nowrap; }
-  #title { color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 40ch; }
-  #phase { padding: 3px 10px; border-radius: 999px; background: #1e2a44; color: #93c5fd; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  #phase:empty { display: none; }
-  #issue { color: #93c5fd; text-decoration: none; font-size: 16px; }
-  #alert { flex: 1; text-align: right; color: #fbbf24; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #state { color: #9ca3af; font-size: 12px; }
-  header .text { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #2f3b57; background: transparent; }
-  .icon { position: relative; width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border-radius: 999px; border: 1px solid #2f3b57; background: transparent; color: #e5e7eb; }
-  .icon.on { border-color: #3b82f6; background: #1e2a44; color: #93c5fd; }
-  #pose { position: absolute; font-style: normal; font-size: 16px; }
-  #pose:not(:empty) + svg { visibility: hidden; }
-  #hangup { border: 0; background: #dc2626; color: #fff; }
-  #callbar { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 999px; border: 1px solid #3b82f6; background: #151b2b; }
-  #dot { width: 10px; height: 10px; margin: 0 4px 0 10px; border-radius: 50%; background: #ef4444; }
-  #level { position: relative; width: 90px; height: 8px; border-radius: 4px; background: #222838; }
+  kbd { margin-left: 6px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--edge); font: 11px var(--mono); color: var(--mute); }
+  .pill { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--edge); background: none; color: var(--soft); font-size: 12px; }
+  .pill.on { background: var(--raised); color: var(--text); border-color: var(--blue); }
+  .btn { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--edge); background: none; color: var(--text); }
+  .btn.warn { border-color: #b3261e; color: var(--red); }
+
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  #brand { font-weight: 600; font-size: 16px; }
+  #count { color: var(--mute); font-size: 13px; }
+  #state { color: var(--mute); font-size: 12px; }
+  .grow { flex: 1 1 auto; }
+  #usage { display: flex; align-items: center; gap: 8px; color: var(--mute); font-size: 12px; }
+  #usage i { display: block; width: 56px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--c) calc(var(--p) * 1%), var(--line) 0); }
+  #ratebox { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 12px; }
+  #rate { width: 72px; }
+  #call, #coord { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--edge); background: var(--raised); color: var(--text); font-weight: 600; }
+  #callbar { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 22px; border: 1px solid var(--amber); background: rgba(232,163,61,.14); color: var(--amber-text); font-weight: 600; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; }
+  #level { position: relative; width: 80px; height: 8px; border-radius: 4px; background: var(--line); }
   #level b { display: block; height: 100%; border-radius: 4px; width: var(--l); background: var(--c); transition: width 50ms linear; }
   #level::before, #level::after { content: ""; position: absolute; top: -3px; width: 2px; height: 14px; }
-  #level::before { left: 25%; background: #9ca3af; }
-  #level::after { left: 50%; background: #e5e7eb; }
-  #callbar label { display: flex; align-items: center; gap: 4px; color: #9ca3af; }
-  #rate { width: 64px; }
-  #usage { display: flex; gap: 6px; }
-  #usage i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: normal 600 9px Inter, system-ui; color: #9ca3af;
-    background: radial-gradient(#0d1017 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 1%), #222838 0); }
-  nav { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 12px; border-right: 1px solid #222838; }
-  #cards { flex: 1; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
-  #cards h2 { margin: 0; padding: 12px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #9ca3af; }
-  #cards h2:first-child { padding-top: 4px; }
-  #cards a { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; border: 1px solid transparent; color: #e5e7eb; text-decoration: none; }
-  #cards a:hover { background: #151b2b; }
-  #cards span { font-size: 12px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #cards a.wait { background: #151b2b; }
-  #cards a.wait span { color: #fbbf24; }
-  #cards a.done { padding: 8px 10px; color: #9ca3af; }
-  #cards a.done b { font-weight: 400; }
-  #cards a.done span { display: none; }
-  #cards a[aria-current] { background: #1e2a44; border-color: #3b82f6; color: #e5e7eb; }
-  #new { flex-shrink: 0; height: 40px; border-radius: 10px; border: 1px dashed #2f3b57; background: transparent; color: #93c5fd; }
-  #monitor { padding: 4px 8px; font-size: 12px; color: #9ca3af; text-decoration: none; }
-  #fold { align-self: flex-end; width: 28px; height: 28px; padding: 0; border-radius: 8px; border: 1px solid #2f3b57; background: transparent; color: #9ca3af; }
-  #cards a i { display: none; width: 10px; height: 10px; border-radius: 50%; background: #4b5563; }
-  #cards a.wait i { background: #f59e0b; }
-  #cards a.work i { background: #3b82f6; }
-  body.folded { grid-template-columns: 44px minmax(0, 1fr); }
-  body.folded nav { padding: 12px 4px; align-items: center; }
-  body.folded #fold { align-self: center; }
-  body.folded #cards { align-items: center; }
-  body.folded #cards :is(h2, b, span), body.folded #new, body.folded #monitor { display: none; }
-  body.folded #cards a { padding: 8px; }
-  body.folded #cards a i { display: block; }
-  #ask { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 5; max-height: 85%; overflow: auto; display: flex; flex-direction: column; padding: 14px 16px; border-radius: 12px; background: #151b2b; border: 1px solid #3b82f6; box-shadow: 0 8px 24px #0007; }
-  #ask article { margin: 0 0 12px; max-height: 40vh; overflow: auto; flex-shrink: 1; font: 13px/1.5 Inter, system-ui; color: #cbd5e1; }
+  #level::before { left: 25%; background: var(--mute); }
+  #level::after { left: 50%; background: var(--text); }
+  .icon { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--edge); background: transparent; color: var(--text); }
+  .icon.on { border-color: var(--blue); color: var(--blue); }
+  #hangup { border: 0; background: #dc2626; color: #fff; }
+
+  nav { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 16px; border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+  nav h2 { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: .6px; }
+  nav h2 button { margin-left: auto; border: 0; background: none; color: var(--mute); font-size: 14px; }
+  .card { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; min-height: 44px; border: 1px solid var(--line); background: transparent; }
+  .card[aria-current] { background: var(--raised); border-color: var(--amber); }
+  .card .meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mute); }
+  .card .ref { font-family: var(--mono); }
+  .card .badge { margin-left: auto; padding: 1px 6px; border-radius: 4px; background: var(--line); color: var(--mute); }
+  .card .badge.live { background: rgba(90,169,255,.16); color: #9ccbff; }
+  .card .badge.wait { background: rgba(232,163,61,.18); color: var(--amber-text); }
+  .card .title { margin-top: 4px; font-weight: 500; line-height: 1.35; }
+  .card .sub { margin-top: 2px; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .badge, .card .ref { white-space: nowrap; }
+  .card i { flex-shrink: 0; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
+  .card i.working { background: var(--blue); } .card i.wait { background: var(--amber); } .card i.error { background: #ef4444; }
+  #ua { display: flex; flex-wrap: wrap; gap: 6px; }
+  #ua a { padding: 4px 10px; border: 1px solid var(--edge); border-radius: 999px; color: var(--soft); text-decoration: none; font-size: 13px; }
+  #new { min-height: 44px; border-radius: 8px; border: 1px dashed var(--edge); background: none; color: var(--soft); font-weight: 500; }
+  #cardnote { font-size: 12px; color: var(--mute); }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #notice { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: rgba(232,163,61,.10); border-bottom: 1px solid #5a4422; line-height: 1.45; }
+  #notice b { color: var(--amber-text); }
+  #notice button { margin-left: auto; border: 0; background: none; color: var(--mute); }
+  #tabs { display: none; border-bottom: 1px solid var(--line); }
+  #tabs button { flex: 1; min-height: 40px; border: 0; background: none; color: var(--mute); }
+  #tabs button[aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px var(--amber); }
+  #panes { flex: 1; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 1.15fr); min-height: 0; }
+  #conv { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); position: relative; }
+  #convhead { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  #convhead .where { font: 12px var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #convhead .name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #convhead .titles { min-width: 0; flex: 1; }
+  #issue { color: #7cb7ff; text-decoration: none; }
+  #log { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  #log > * { flex-shrink: 0; }
+  .msg { max-width: 92%; line-height: 1.55; overflow-wrap: anywhere; }
+  .msg :is(p, ul, ol) { margin: 0 0 8px; } .msg :is(ul, ol) { padding-left: 20px; }
+  .msg code { background: #1b2336; padding: 1px 4px; border-radius: 4px; font: 12.5px var(--mono); }
+  .msg pre { background: var(--panel); padding: 10px; border-radius: 8px; overflow-x: auto; } .msg pre code { background: none; padding: 0; }
+  .msg :is(h1, h2, h3) { font-size: 15px; margin: 10px 0 4px; }
+  .msg table { border-collapse: collapse; } .msg :is(td, th) { border: 1px solid var(--line); padding: 4px 8px; }
+  .user { align-self: flex-end; padding: 8px 12px; border-radius: 10px; background: var(--raised); color: #cfe3ff; white-space: pre-wrap; }
+  .note { color: var(--amber-text); font-size: 13px; }
+  .error { color: var(--red); font-size: 13px; }
+  .report { padding: 10px 12px; border-radius: 10px; border: 1px solid #5a4422; background: rgba(232,163,61,.08); }
+  .report b { color: var(--amber-text); }
+  details.steps > summary { display: inline-block; min-height: 30px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--mute); font-size: 12px; cursor: pointer; list-style: none; }
+  details.steps > div { margin-top: 6px; padding: 8px 10px; border-radius: 6px; background: var(--panel); color: var(--mute); font: 12px/1.6 var(--mono); max-height: 320px; overflow: auto; white-space: pre-wrap; }
+  details.steps .t { color: #9ccbff; } details.steps .x { color: var(--red); }
+  figure.diagram { margin: 0; max-width: 100%; border-radius: 10px; border: 1px solid #2f353e; overflow: hidden; background: #fff; }
+  figure.diagram iframe { display: block; width: 100%; height: 520px; border: 0; }
+  figure.diagram figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: var(--panel); font-size: 12px; color: var(--mute); }
+  figure.diagram figcaption button { min-height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--edge); background: none; font: 11px var(--mono); color: var(--soft); }
+  figure.diagram figcaption a { color: var(--mute); }
+  img.shot { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+  #ask { margin: 0 20px 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--edge); background: #161a20; max-height: 60%; overflow: auto; }
+  #ask p { margin: 0 0 8px; font-weight: 600; }
+  #ask article { margin: 0 0 10px; color: var(--soft); line-height: 1.5; }
   #ask article:empty { display: none; }
-  #ask article :is(h1, h2, h3) { font-size: 14px; margin: 10px 0 4px; color: #e5e7eb; }
-  #ask article :is(ul, ol) { margin: 4px 0; padding-left: 20px; }
-  #ask article code { background: #1b2336; padding: 1px 4px; border-radius: 4px; font: 12px "JetBrains Mono", monospace; }
-  #ask.full { top: 8px; max-height: none; overflow: hidden; }
-  #ask.full article { flex: 1; max-height: none; min-height: 0; }
-  #ask p { margin: 0 0 12px; font-weight: 600; font-size: 15px; line-height: 1.4; color: #e5e7eb; }
-  #ask div { display: grid; gap: 8px; }
-  #ask button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; text-align: left; padding: 8px 14px; border-radius: 10px;
-    border: 1px solid #2f3b57; background: transparent; color: #e5e7eb; font-weight: 500; }
-  #ask button:hover { border-color: #3b82f6; background: #1e2a44; }
-  #ask button b { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: #2a3550; color: #93c5fd; font-size: 12px; }
-  #ask button:first-child { border-color: #3b82f6; background: #1e2a44; }
-  #ask button:first-child::after { content: "recomendada"; margin-left: auto; font-size: 11px; color: #93c5fd; }
-  main { display: grid; grid-template: 60fr 40fr / 760px minmax(0, 1fr); gap: 1px; min-height: 0; min-width: 0; background: #222838; }
-  iframe { display: block; border: 0; width: 100%; height: 100%; min-height: 0; background: #000; }
-  #terminal { grid-area: 1 / 1; }
-  #side { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #0f131c; }
-  #graph { flex: 1; }
-  #chat { position: relative; grid-area: 2 / 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; background: #0f131c; }
-  #actions { position: absolute; top: 8px; right: 16px; z-index: 4; padding: 2px 8px; border: 0; border-radius: 6px; background: #151b2b; color: #9ca3af; font-size: 12px; }
-  #run { display: none; }
-  #chat.embedded #run { display: block; }
-  #chat.embedded form { display: none; }
-  #chat.embedded #log { display: none; }
-  main.solo { grid-template: 1fr / 1fr; }
-  main.solo #terminal, main.solo #side { display: none; }
-  main.solo #chat { grid-area: 1 / 1; }
-  #log { overflow-y: auto; padding: 12px 16px; }
-  #log p { margin: 4px 0; white-space: pre-wrap; color: #cbd5e1; }
-  #log .user { color: #93c5fd; }
-  #log .tool { color: #6b7280; font-size: 12px; }
-  #log .note { color: #fbbf24; }
-  form { display: flex; border-top: 1px solid #222838; }
-  input { flex: 1; background: #151b2b; color: inherit; border: 0; padding: 10px 12px; font: inherit; }
-  #start { position: fixed; inset: 0; z-index: 10; background: #0d1017cc; color: #e5e7eb; border: 0; font: 600 20px Inter, system-ui; cursor: pointer; }
+  #ask div { display: flex; flex-wrap: wrap; gap: 8px; }
+  #ask button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--edge); background: none; }
+  #ask button:first-child { border-color: var(--amber); background: rgba(232,163,61,.14); color: var(--amber-text); font-weight: 600; }
+  #ask small { display: block; margin-top: 8px; font-size: 12px; color: var(--mute); }
+  form { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
+  #say { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--edge); background: var(--bg); color: var(--text); font: inherit; }
+  #send { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--blue); color: var(--bg); font-weight: 600; }
+  #ide { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #0b0d10; }
+  #idehead { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--mute); font: 12px var(--mono); }
+  #idehead .view { min-height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--mute); font: 12px var(--mono); }
+  #idehead .view[aria-pressed="true"] { color: var(--text); border-color: var(--edge); background: var(--raised); }
+  #lens { flex: 1; display: block; width: 100%; border: 0; background: #fff; min-height: 0; }
+  #terminal { flex: 1; display: block; width: 100%; border: 0; background: #000; min-height: 0; }
+  #ideempty { flex: 1; display: grid; place-items: center; color: var(--mute); padding: 20px; text-align: center; }
+  #idefoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+  #idefoot span { font-size: 12px; color: var(--mute); }
+  #keys { position: fixed; right: 20px; top: 64px; z-index: 20; width: 360px; padding: 16px 18px; border-radius: 12px; background: #161a20; border: 1px solid var(--edge); box-shadow: 0 12px 32px #0008; font-size: 13px; }
+  #keys div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  #keys div span:first-child { font-family: var(--mono); color: var(--amber-text); }
+  #keys p { margin: 8px 0 0; font-size: 12px; color: var(--mute); }
+  #start { position: fixed; inset: 0; z-index: 30; background: #0d1017cc; color: var(--text); border: 0; font: 600 20px Inter, system-ui; }
+  body.folded { grid-template-columns: 0 minmax(0, 1fr); } body.folded nav { display: none; }
+  @media (max-width: 1100px) {
+    body { grid-template-columns: 220px minmax(0, 1fr); }
+    #tabs { display: flex; }
+    #panes { grid-template-columns: 1fr; }
+    #panes[data-tab="conv"] #ide, #panes[data-tab="ide"] #conv { display: none; }
+    #conv { border-right: 0; }
+  }
+  @media (max-width: 720px) { body { grid-template-columns: 0 1fr; } nav { display: none; } }
 </style>
 </head>
 <body>
 <header>
-  <strong id="task"></strong>
-  <span id="title"></span>
-  <a id="issue" target="_blank" rel="noopener" title="Abrir en GitHub" hidden>↗</a>
-  <span id="phase"></span>
-  <button id="resume" class="text" hidden>Reanudar en Run</button>
-  <button id="stop" class="text" hidden title="Para el agente; la sesión sigue en la lista">Parar</button>
-  <button id="drop" class="text" hidden title="Para el agente y quita la sesión de la lista; el worktree se queda">Borrar</button>
-  <button id="changes" class="text" hidden title="Abre los cambios en el editor y los resalta en el grafo">Cambios</button>
-  <span id="alert"></span>
-  <span id="state"></span>
-  <div id="callbar" role="group" aria-label="Llamada con esta sesión" hidden>
-    <span id="dot" role="img" aria-label="Grabando" title="Grabando"></span>
+  <span id="brand">taskdesk</span>
+  <span id="count"></span>
+  <span id="state" role="status"></span>
+  <span class="grow"></span>
+  <span id="usage"><span>5 h</span><i id="five_hour"></i><span>semana</span><i id="seven_day"></i></span>
+  <label id="ratebox">Voz <span id="ratelabel"></span><input id="rate" type="range" aria-label="Velocidad de la voz" min="0.8" max="2.5" step="0.1"></label>
+  <button id="gestures" class="pill" aria-pressed="false" title="Índice a tu derecha/izquierda: siguiente/anterior cambio; pulgar arriba/abajo: buffer">Gestos <span id="pose"></span></button>
+  <button id="away" class="pill" aria-pressed="false" title="Sin código ni ficheros, solo lo funcional">Me voy</button>
+  <button id="help" class="pill" aria-label="Atajos de teclado">?</button>
+  <div id="callbar" role="group" aria-label="Llamada" hidden>
+    <span id="dot" role="img" aria-label="Grabando"></span>
     <span id="level" role="img" aria-label="Nivel del micro"><b></b></span>
-    <label title="Velocidad de la voz"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><input id="rate" type="range" aria-label="Velocidad de la voz" min="0.8" max="2.5" step="0.1"></label>
-    <button id="mute" class="icon" aria-label="Silenciar micro" title="Silenciar micro"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>
-    <button id="away" class="icon" aria-label="Fuera de casa" title="Fuera de casa: sin código ni ficheros, solo lo funcional"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></button>
-    <button id="gestures" class="icon" aria-label="Gestos" title="Gestos con la mano: señala con el índice a tu derecha para el siguiente cambio, a tu izquierda para el anterior"><i id="pose"></i><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>
-    <button id="handoff" class="icon" aria-label="Pasar la llamada a la maestra" title="Pasar la llamada a la maestra"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></button>
-    <button id="hangup" class="icon" aria-label="Colgar" title="Colgar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272"/><path d="M22 2 2 22"/><path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473"/></svg></button>
+    <span id="callwho"></span>
+    <button id="mute" class="icon" aria-label="Silenciar micro" title="Silenciar micro"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>
+    <button id="handoff" class="icon" aria-label="Pasar la llamada al master" title="Pasar la llamada al master"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></button>
+    <button id="hangup" class="icon" aria-label="Colgar" title="Colgar"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 2 22"/><path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272"/><path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473"/></svg></button>
   </div>
-  <button id="call" class="icon" aria-label="Llamar" title="Llamar"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg></button>
-  <button id="coord" class="icon" aria-label="Llamada maestra" title="Llamada maestra"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg></button>
-  <span id="usage"><i id="five_hour">5h</i><i id="seven_day">7d</i></span>
+  <button id="call" title="Llamar a esta sesión"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Llamar</button>
+  <button id="coord"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Llamar al master<kbd>M</kbd></button>
 </header>
-<nav aria-label="Sesiones">
-  <button id="fold" aria-label="Plegar sesiones" title="Plegar sesiones">«</button>
+<nav aria-label="Tarjetas y sesiones">
+  <h2><span>Mis tarjetas · <span id="owner"></span></span><button id="refresh" aria-label="Recargar tarjetas" title="Recargar tarjetas">↻</button></h2>
   <div id="cards"></div>
-  <button id="new">Nueva tarea</button>
-  <a id="monitor" href="/">← Monitor</a>
+  <span id="cardnote"></span>
+  <button id="new">+ Nueva sin tarjeta<kbd>N</kbd></button>
+  <h2>Sesiones</h2>
+  <div id="sessions"></div>
+  <h2 id="uahead" hidden>Understand Anything</h2>
+  <div id="ua"></div>
 </nav>
 <main>
-  <iframe id="terminal"></iframe>
-  <section id="chat" aria-label="Chat"><div id="ask" hidden><p></p><article></article><div></div></div><button id="actions" hidden></button><iframe id="run"></iframe><div id="log"></div><form><input id="say" placeholder="Mensaje al agente" autocomplete="off"></form></section>
-  <section id="side" aria-label="Grafo">
-    <iframe id="graph"></iframe>
-  </section>
+  <div id="notice" role="status" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f3c67f" stroke-width="2"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><div><b>Master:</b> <span></span></div><button aria-label="Cerrar aviso">✕</button></div>
+  <div id="tabs" role="tablist"><button role="tab" data-tab="conv" aria-selected="true">Conversación</button><button role="tab" data-tab="ide" aria-selected="false">IDE</button></div>
+  <div id="panes" data-tab="conv">
+    <section id="conv" aria-label="Conversación con el agente">
+      <div id="convhead">
+        <div class="titles"><div class="where" id="where"></div><div class="name" id="name">taskdesk</div><div class="where" id="tools" title="Herramientas de código que ha usado esta sesión"></div></div>
+        <a id="issue" target="_blank" rel="noopener" title="Abrir en GitHub" hidden>↗</a>
+        <button id="changes" class="btn" hidden title="Abre los cambios de la tarea en nvim">Cambios</button>
+        <button id="stop" class="btn" hidden title="Para el agente; la sesión se queda y se reanuda al escribirle">Parar</button>
+        <button id="drop" class="btn warn" hidden title="Para el agente y la quita de la lista; el worktree se queda">Borrar</button>
+      </div>
+      <div id="log" aria-live="polite"></div>
+      <div id="ask" hidden><p></p><article></article><div></div><small>También por voz («la primera») o con 1, 2, 3</small></div>
+      <form><label for="say" hidden>Mensaje al agente</label><input id="say" placeholder="Escribe o habla…" autocomplete="off"><button id="send">Enviar</button></form>
+    </section>
+    <section id="ide" aria-label="IDE en vivo">
+      <div id="idehead"><button id="shownvim" class="view" aria-pressed="true">nvim</button><button id="showlens" class="view" aria-pressed="false" title="Explorar el código en CBM Lens (codebase-memory)">Lens<kbd>L</kbd></button><span id="idename"></span><span class="grow"></span><span id="hunk"></span></div>
+      <iframe id="terminal" title="nvim de la tarea" hidden></iframe>
+      <iframe id="lens" title="CBM Lens" hidden></iframe>
+      <div id="ideempty">Esta sesión aún no tiene tarea: el nvim aparece aquí cuando el agente crea su worktree.</div>
+      <div id="idefoot">
+        <button id="prev" class="btn">Anterior<kbd>←</kbd></button>
+        <button id="next" class="btn">Siguiente<kbd>→</kbd></button>
+        <span>Gestos: índice ←/→, pulgar = buffer</span><span class="grow"></span>
+        <button id="out" class="btn warn">Esto fuera<kbd>X</kbd></button>
+      </div>
+    </section>
+  </div>
 </main>
-<script>
+<div id="keys" role="dialog" aria-label="Atajos de teclado" hidden>
+  <div><span>→ / ← (J / K)</span><span>Hunk siguiente / anterior</span></div>
+  <div><span>X</span><span>Esto fuera</span></div>
+  <div><span>1 2 3</span><span>Responder la pregunta</span></div>
+  <div><span>Espacio (mantener)</span><span>Hablar</span></div>
+  <div><span>M</span><span>Llamar / colgar al master</span></div>
+  <div><span>Alt+1…9</span><span>Ir a la tarjeta o sesión N</span></div>
+  <div><span>N</span><span>Nueva sin tarjeta</span></div>
+  <div><span>H</span><span>Mostrar razonamiento y herramientas</span></div>
+  <div><span>L</span><span>Alternar nvim / Lens</span></div>
+  <div><span>+ / −</span><span>Voz más rápida / lenta</span></div>
+  <div><span>?</span><span>Esta lista</span></div>
+  <p>Con el foco en nvim, añade Alt (Alt+→, Alt+X…).</p>
+</div>
+<script type="module">
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let masterSession = null, runId = null, socket = null, root = null, fresh = false, labels = new Map(), coordinating = null, watch = null, shown = null;
-const boss = () => coordinating || (params.get("master") ? runId : null);
+const { marked } = await import("https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js");
+const { default: DOMPurify } = await import("https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.es.mjs");
+const md = (text) => DOMPurify.sanitize(marked.parse(text));
+const config = await fetch("/_taskdesk/config").then((r) => r.json());
+// Understand Anything: one dashboard per repo, in its own tab, unrelated to the sessions.
+fetch("/_taskdesk/ua").then((r) => r.json()).then((repos) => {
+  $("uahead").hidden = !repos.length;
+  $("ua").replaceChildren(...repos.map((repo) => Object.assign(document.createElement("a"),
+    { href: `/_taskdesk/ua/${encodeURIComponent(repo)}`, target: "_blank", rel: "noopener", textContent: repo })));
+}).catch(() => {});
+$("owner").textContent = config.owner;
 
-const connect = () => {
-  socket ??= new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  socket.onmessage = (event) => {
-    const { type, data } = JSON.parse(event.data);
-    if (type === "run_stream" && !coordinating && data.envelope.session_id === shown) runId = data.id;
-    if (type === "run_stream" && data.id === (coordinating || runId)) show(data.envelope);
-    if (type === "run_status" && data.id === runId) $("state").textContent = data.status;
-    if (boss() && type === "run_stream" && data.id !== boss() && data.envelope.type === "result") {
-      notify(data.id, data.envelope.result || "");
+let agents = [], cards = [], shown = params.get("run"), masterRun = null, coordinating = null, fresh = false, showSteps = false;
+const byId = (run) => agents.find((a) => a.run === run);
+const HIDDEN_KINDS = new Set(["thinking", "tool", "result_tool", "step"]);
+
+// --- server state ---
+
+const api = async (path, body) => {
+  const answer = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = answer.headers.get("content-type")?.includes("json") ? await answer.json() : null;
+  if (!answer.ok) throw new Error(data?.error || answer.status);
+  return data;
+};
+
+async function refreshAgents() {
+  agents = await api("/api/agents");
+  masterRun = agents.find((a) => a.master)?.run || masterRun;
+  paintSidebar();
+}
+
+async function refreshCards(fresh = false) {
+  const found = await api(`/api/cards${fresh ? "?fresh=1" : ""}`);
+  cards = found.cards;
+  $("cardnote").textContent = found.error ? `No se pudieron leer las tarjetas: ${found.error}` : cards.length ? "" : "Sin tarjetas asignadas.";
+  paintSidebar();
+}
+
+const phase = (a) => a.ask ? (a.ask.detail ? "Plan" : "Pregunta") : a.marks && Object.keys(a.marks).length ? "Revisión"
+  : a.status === "working" ? "Trabajando" : a.status === "error" ? "Error" : "";
+const dotClass = (a) => a.ask || a.marks?.issue || a.marks?.unseen ? "wait" : a.status;
+
+function cardButton({ ref, badge, badgeClass, title, sub, current, dot, onclick }) {
+  const button = Object.assign(document.createElement("button"), { className: "card", onclick });
+  if (current) button.setAttribute("aria-current", "page");
+  const meta = Object.assign(document.createElement("div"), { className: "meta" });
+  const i = Object.assign(document.createElement("i"), { className: dot || "" });
+  meta.append(i, Object.assign(document.createElement("span"), { className: "ref", textContent: ref }),
+    Object.assign(document.createElement("span"), { className: `badge ${badgeClass || ""}`, textContent: badge }));
+  button.append(meta, Object.assign(document.createElement("div"), { className: "title", textContent: title }));
+  if (sub) button.append(Object.assign(document.createElement("div"), { className: "sub", textContent: sub }));
+  return button;
+}
+
+let order = [];
+function paintSidebar() {
+  order = [];
+  $("cards").replaceChildren(...cards.map((card) => {
+    const agent = card.run && byId(card.run);
+    const action = () => openCard(card);
+    order.push(action);
+    return cardButton({ ref: card.ref, title: card.title, current: card.run && card.run === shown, dot: agent && dotClass(agent),
+      badge: agent ? phase(agent) || "sesión" : card.kind === "review" ? "review" : "sin sesión",
+      badgeClass: agent ? (agent.ask ? "wait" : "live") : "", sub: card.status || "", onclick: action });
+  }));
+  const loose = agents.filter((a) => a.master || !cards.some((c) => c.run === a.run));
+  $("sessions").replaceChildren(...loose.map((a) => {
+    const action = () => select(a.run);
+    order.push(action);
+    return cardButton({ ref: a.master ? "master" : a.task ? `${a.task.repo}#${a.task.task}` : a.cwd.split("/").pop(),
+      title: a.master ? "Maestra" : a.label, sub: a.ask?.question || a.last.slice(0, 80), current: a.run === shown,
+      dot: dotClass(a), badge: phase(a) || a.status, badgeClass: a.ask ? "wait" : a.status === "working" ? "live" : "", onclick: action });
+  }));
+  const live = agents.filter((a) => !a.master && a.connected).length;
+  $("count").textContent = `${live} de 5 sesiones`;
+  paintHead();
+}
+
+function paintHead() {
+  const a = byId(shown);
+  $("name").textContent = a ? (a.master ? "Maestra" : a.title || a.label) : fresh ? "Sesión nueva" : "taskdesk";
+  $("where").textContent = a ? [a.card || a.label, a.task?.worktree?.split("/").pop(), a.status].filter(Boolean).join(" · ") : "";
+  $("tools").textContent = Object.entries(a?.tools || {}).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(" · ");
+  $("issue").hidden = !a?.issue_url;
+  if (a?.issue_url) $("issue").href = a.issue_url;
+  $("changes").hidden = !a?.task;
+  $("stop").hidden = !a || !a.connected;
+  $("drop").hidden = !a || a.master;
+  const tmux = a?.tmux;
+  if (($("terminal").dataset.tmux || "") !== (tmux || "")) {
+    $("terminal").dataset.tmux = tmux || "";
+    $("terminal").src = tmux ? `${config.ttyd}/?arg=${encodeURIComponent(tmux)}` : "about:blank";
+  }
+  if (($("lens").dataset.run || "") !== (tmux ? shown : "")) { $("lens").dataset.run = tmux ? shown : ""; $("lens").src = "about:blank"; }
+  const lensOn = Boolean(tmux) && $("showlens").getAttribute("aria-pressed") === "true";
+  $("terminal").hidden = !tmux || lensOn;
+  $("lens").hidden = !lensOn;
+  $("ideempty").hidden = Boolean(tmux);
+  $("idefoot").hidden = !tmux || lensOn;
+  $("shownvim").hidden = $("showlens").hidden = !tmux;
+  $("idename").textContent = tmux || "";
+  if (lensOn && $("lens").src === "about:blank" && !$("lens").dataset.loading) view("lens");
+  asked.show(a);
+}
+
+// --- the conversation ---
+
+let group = null;
+function render(event, live = false) {
+  const log = $("log");
+  if (HIDDEN_KINDS.has(event.kind)) {
+    if (!group) {
+      group = document.createElement("details");
+      group.className = "steps";
+      group.open = showSteps;
+      group.append(document.createElement("summary"), document.createElement("div"));
+      group.count = 0;
+      log.append(group);
     }
-  };
-};
+    group.count += 1;
+    group.firstChild.textContent = `▸ ${group.count} ${group.count === 1 ? "paso oculto" : "pasos ocultos"} (razonamiento, herramientas)`;
+    const line = document.createElement("span");
+    line.className = event.kind === "tool" ? "t" : event.error ? "x" : "";
+    line.textContent = (event.kind === "tool" ? `· ${event.name} ${event.text}` : event.kind === "thinking" ? `pensando… ${event.text}` : `  ${event.text}`) + "\n";
+    group.lastChild.append(line);
+    return;
+  }
+  if (event.kind === "done" && !event.error) return;
+  group = null;
+  let node;
+  if (event.kind === "user") {
+    node = Object.assign(document.createElement("div"), { className: "msg user",
+      textContent: event.text.replace(AWAY, "🚶 ").replace(VOICE, "🎙 ") });
+  } else if (event.kind === "text") {
+    node = Object.assign(document.createElement("div"), { className: "msg", innerHTML: md(event.text) });
+    if (live) speak(event.text);
+  } else if (event.kind === "report") {
+    node = Object.assign(document.createElement("div"), { className: "msg report", innerHTML: `<b>Plan enviado al master</b>${md(event.text)}` });
+  } else if (event.kind === "diagram") {
+    node = diagramFigure(event);
+  } else if (event.kind === "image") {
+    node = Object.assign(document.createElement("img"), { className: "shot", alt: event.title, src: `/_taskdesk/image/${shown}/${event.n}` });
+  } else if (event.kind === "error" || event.kind === "done") {
+    node = Object.assign(document.createElement("div"), { className: "error", textContent: event.text || "El turno acabó con error." });
+  } else return;
+  log.append(node);
+}
 
-const notify = async (run, result) => {
-  const { items } = await fetch("/api/run").then((r) => r.json());
-  const session = items.find((r) => r.id === run)?.sessionId;
-  const text = `[aviso] ${labels.get(session) || session || run} (run ${run}) ha acabado su turno: ${result.slice(0, 500)}`;
-  await deliver(($("away").classList.contains("on") ? AWAY : "") + (call.active ? VOICE : "") + text, boss());
-};
+const diagrams = new Map();
+function diagramFigure(event) {
+  const run = event.from || shown;
+  const figure = Object.assign(document.createElement("figure"), { className: "diagram" });
+  const frame = Object.assign(document.createElement("iframe"), { title: event.title, src: `/_taskdesk/diagram/${shown}/${event.n}` });
+  frame.setAttribute("sandbox", "allow-scripts allow-downloads");
+  diagrams.set(frame, run);
+  const caption = document.createElement("figcaption");
+  caption.append(`Archify · ${event.title} · clic en un nodo para abrirlo en nvim `);
+  const files = [...new Map(Object.values(event.sources || {}).flat().map((s) => [s.path, s])).values()];
+  for (const source of files.slice(0, 12)) {
+    caption.append(Object.assign(document.createElement("button"), { textContent: source.path, onclick: () => openIn(run, source.path, source.line) }));
+  }
+  caption.append(Object.assign(document.createElement("a"), { href: frame.src, target: "_blank", textContent: "abrir aparte ↗" }));
+  figure.append(frame, caption);
+  return figure;
+}
 
-const master = async () => {
-  const session = new URL((await fetch("/_taskdesk/master")).url).searchParams.get("session");
-  const { items } = await fetch("/api/run").then((r) => r.json());
-  return items.find((r) => r.sessionId === session && r.status === "running").id;
-};
+const openIn = (run, path, line) => api(`/_taskdesk/open/${run}`, { path, line }).then(() => setTab("ide")).catch((e) => note(`No se abre ${path}: ${e.message}`));
 
-const note = (text, kind = "") => {
-  const p = document.createElement("p");
-  p.className = kind;
-  p.textContent = text;
-  $("log").appendChild(p);
-  if (kind === "note") $("alert").textContent = text;
+const note = (text) => {
+  group = null;
+  $("log").append(Object.assign(document.createElement("div"), { className: "note", textContent: text }));
   $("log").scrollTop = $("log").scrollHeight;
 };
 
-const texts = (envelope) => {
-  const content = envelope.message?.content;
-  if (typeof content === "string") return [{ kind: envelope.type, text: content.replace(AWAY, "🚶 ").replace(VOICE, "🎙 ") }];
-  return (content || []).flatMap((block) =>
-    block.type === "text" ? [{ kind: envelope.type, text: block.text }]
-    : block.type === "tool_use" ? [{ kind: "tool", text: `· ${block.name}` }] : []);
-};
-
-const show = (envelope) => {
-  if (envelope.type !== "assistant" && envelope.type !== "user") return;
-  for (const t of texts(envelope)) {
-    note(t.text, t.kind === "assistant" ? "" : t.kind);
-    if (t.kind === "assistant") call.say(t.text);
-  }
-};
-
-async function sidebar() {
-  const [desk, { items: runs }, { sessions: all }] = await Promise.all([
-    fetch("/_taskdesk/sessions").then((r) => r.json()), fetch("/api/run").then((r) => r.json()),
-    fetch("/api/sessions?limit=30").then((r) => r.json())]);
-  const tasks = new Map(desk.sessions.map((s) => [s.session_id, s]));
-  const live = new Set(runs.map((r) => r.sessionId));
-  const working = new Set(runs.filter((r) => r.status === "running" || r.status === "spawning").map((r) => r.sessionId));
-  const known = new Map(all.map((s) => [s.id, s]));
-  const hidden = new Set(desk.hidden);
-  const ids = [desk.master, ...all.filter((s) => s.id !== desk.master && !hidden.has(s.id) && (s.prompt_preview || live.has(s.id) || tasks.has(s.id))).map((s) => s.id)];
-  shown ||= ids[1];
-  if (shown && !ids.includes(shown)) ids.push(shown);
-  const today = new Date().toDateString();
-  const groups = { wait: [], work: [], done: [] };
-  for (const id of ids.filter(Boolean)) {
-    const s = known.get(id) || { name: "", cwd: "" }, task = tasks.get(id), ask = desk.asks[id], marks = task?.marks || {};
-    const flagged = [marks.unseen && `${marks.unseen} en ámbar`, marks.issue && `${marks.issue} en rojo`].filter(Boolean).join(", ");
-    const phase = ask?.detail ? "Plan" : Object.keys(marks).length ? "Revisión" : working.has(id) ? "Implementa" : "";
-    const name = id === desk.master ? "Maestra" : task ? `${task.repo} #${task.task}` : s.cwd.split("/").pop() || id.slice(0, 8);
-    const group = ask || flagged ? "wait" : working.has(id) ? "work" : "done";
-    if (group === "done" && id !== shown && new Date(s.last_activity || 0).toDateString() !== today) continue;
-    groups[group].push({ id, name, phase, title: [name, phase].filter(Boolean).join(" · "), sub: ask?.question || flagged || (s.name || "").slice(0, 80), group, about: s.name || "" });
-  }
-  const cards = Object.values(groups).flat();
-  labels = new Map(cards.map((c) => [c.id, c.title]));
-  $("cards").replaceChildren(...[["wait", "Te esperan"], ["work", "Trabajando"], ["done", "Terminadas hoy"]].flatMap(([group, heading]) =>
-    groups[group].length ? [Object.assign(document.createElement("h2"), { textContent: heading }), ...groups[group].map((c) => {
-      const a = Object.assign(document.createElement("a"), { href: c.id === desk.master ? "/_taskdesk/master" : `?session=${c.id}`, className: c.group, title: `${c.title}\n${c.sub}` });
-      if (c.id === shown) a.setAttribute("aria-current", "page");
-      a.append(document.createElement("i"), Object.assign(document.createElement("b"), { textContent: c.title }), Object.assign(document.createElement("span"), { textContent: c.sub }));
-      return a;
-    })] : []));
-  const current = cards.find((c) => c.id === shown);
-  $("task").textContent = current?.name || "";
-  $("title").textContent = current?.about || "";
-  $("phase").textContent = current?.phase || "";
-  return { desk, runs, tasks };
-}
-
-async function load() {
-  shown = params.get("session");
-  const { desk, runs, tasks } = await sidebar();
-  root = desk.root;
-  masterSession = desk.master;
-  $("resume").hidden = true;
-  $("alert").textContent = "";
-  $("chat").classList.remove("embedded");
-  if (!shown) { note("No hay sesiones: pulsa Nueva tarea.", "note"); return; }
-  const id = shown;
-  const current = tasks.get(id);
-  document.querySelector("main").classList.toggle("solo", !current);
-  $("terminal").src = current ? `${desk.ttyd}/?arg=${encodeURIComponent(current.tmux)}` : "about:blank";
-  $("graph").src = current?.ua_url || "about:blank";
-  $("terminal").onload = () => [1000, 3000].forEach((delay) => setTimeout(() => {
-    $("terminal").style.width = "calc(100% - 1px)";
-    requestAnimationFrame(() => { $("terminal").style.width = ""; });
-  }, delay));
-  $("changes").hidden = $("gestures").hidden = !current;
-  $("issue").hidden = !current?.issue_url;
-  if (current?.issue_url) $("issue").href = current.issue_url;
-  const mine = runs.filter((r) => r.sessionId === id);
-  const kill = () => Promise.all(mine.map((r) => fetch(`/api/run/${r.id}`, { method: "DELETE" })));
-  $("stop").hidden = !mine.some((r) => r.status === "running" || r.status === "spawning");
-  $("stop").onclick = async () => { await kill(); load(); };
-  $("drop").hidden = id === desk.master;
-  $("drop").onclick = async () => {
-    if (!confirm(`¿Borrar «${labels.get(id) || id}» de la lista? Se para si está trabajando; el worktree se queda.`)) return;
-    await kill();
-    await fetch(`/_taskdesk/forget/${id}`, { method: "POST" });
-    location.search = "";
-  };
-  $("changes").onclick = async () => {
-    const answer = await fetch(`/_taskdesk/changes/${id}`, { method: "POST" });
-    const changed = answer.ok && await answer.json();
-    $("alert").textContent = changed ? `${changed.changed.length} ficheros cambiados, ${changed.highlighted} nodos resaltados` : `Cambios falló: ${answer.status}`;
-  };
-  clearInterval(watch);
-  watch = setInterval(async () => {
-    const { tasks: open } = await sidebar();
-    if (open.has(id) !== Boolean(current)) load();
-  }, 5000);
-  runId = runs.find((r) => r.sessionId === id)?.id;
-  if (!runId) {
-    const { session } = await fetch(`/api/sessions/${id}`).then((r) => r.json());
-    note(session.status === "active"
-      ? "Run no conduce esta sesión. El monitor la ve activa: si sigue abierta en una terminal, ciérrala allí antes de reanudar."
-      : "Run no conduce esta sesión.", "note");
-    $("resume").hidden = false;
-    $("resume").onclick = async () => {
-      const answer = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resumeSessionId: id, cwd: session.cwd, mode: "conversation", permissionMode: "bypassPermissions" }) });
-      if (answer.ok) location.reload(); else note(`No se pudo reanudar: ${(await answer.json()).error?.message}`, "note");
-    };
-    return;
-  }
-  embed(id);
-  connect();
-}
-
-const QUIET = `html.quiet .rounded-md.border:has(> button > :is(.lucide-wrench, .lucide-circle-check, .lucide-circle-x)),
-  html.quiet .space-y-3 > .space-y-2:has(> .rounded-md > button > :is(.lucide-circle-check, .lucide-circle-x)),
-  html.quiet .space-y-3 > .flex.gap-3:has(> .flex-1 > .rounded-md > button > .lucide-wrench):not(:has(.prose-claude)) { display: none !important; }`;
-$("run").onload = () => {
-  const doc = $("run").contentDocument;
-  doc.head.append(Object.assign(doc.createElement("style"), { textContent: QUIET }));
-  doc.documentElement.classList.add("quiet");
-};
-$("actions").onclick = () => $("run").contentDocument.documentElement.classList.toggle("quiet");
-setInterval(() => {
-  const doc = $("chat").classList.contains("embedded") ? $("run").contentDocument : null;
-  const count = doc?.querySelectorAll(".rounded-md.border > button > .lucide-wrench").length;
-  $("actions").hidden = !count;
-  if (count) $("actions").textContent = doc.documentElement.classList.contains("quiet") ? `${count} acciones ocultas` : "Ocultar acciones";
-}, 2000);
-
-const embed = (session) => {
-  $("run").src = `/run?session=${session}`;
-  $("chat").classList.add("embedded");
-  $("log").innerHTML = "";
-};
-
-async function create(text) {
-  const answer = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: text, cwd: root, mode: "conversation", permissionMode: "bypassPermissions" }) });
-  if (!answer.ok) { note(`No se pudo crear: ${(await answer.json()).error?.message}`, "note"); return; }
+async function select(run) {
   fresh = false;
-  runId = (await answer.json()).id;
-  connect();
-  for (let i = 0; i < 30; i++) {
-    await new Promise((r) => setTimeout(r, 1000));
-    const { sessionId } = await fetch(`/api/run/${runId}`).then((r) => r.json());
-    if (sessionId) {
-      history.replaceState(null, "", `?session=${sessionId}`);
-      embed(sessionId);
-      return;
-    }
-  }
+  shown = run;
+  history.replaceState(null, "", run ? `?run=${run}` : location.pathname);
+  group = null;
+  $("log").replaceChildren();
+  diagrams.clear();
+  paintSidebar();
+  if (!run) return;
+  const events = await api(`/api/agents/${run}/events`);
+  if (run !== shown) return;
+  events.forEach((e) => render(e));
+  $("log").scrollTop = $("log").scrollHeight;
 }
+
+async function openCard(card) {
+  try {
+    const { run } = await api("/api/cards/open", { id: card.id });
+    await refreshAgents();
+    await refreshCards();
+    select(run);
+  } catch (error) { note(`No se pudo abrir ${card.ref}: ${error.message}`); }
+}
+
+const connect = () => {
+  const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/stream`);
+  socket.onmessage = (message) => {
+    const { agent, event, status } = JSON.parse(message.data);
+    if (status) { const a = byId(agent); if (a) { a.status = status; paintSidebar(); } else refreshAgents(); }
+    if (!event) return;
+    if (agent === shown) {
+      const bottom = $("log").scrollHeight - $("log").scrollTop - $("log").clientHeight < 80;
+      render(event, !coordinating || coordinating === agent);
+      if (bottom) $("log").scrollTop = $("log").scrollHeight;
+    } else if (agent === coordinating && event.kind === "text") speak(event.text);
+    if (agent === masterRun && event.kind === "text" && agent !== shown) showNotice(event.text);
+    if (event.kind === "done" || event.kind === "report") refreshAgents();
+  };
+  socket.onclose = () => setTimeout(connect, 2000);
+};
+
+const showNotice = (text) => {
+  $("notice").querySelector("span").textContent = text.replace(/\s+/g, " ").slice(0, 400);
+  $("notice").hidden = false;
+};
+$("notice").querySelector("button").onclick = () => { $("notice").hidden = true; };
+$("notice").querySelector("div").onclick = () => masterRun && select(masterRun);
+
+// --- sending ---
 
 const VOICE = "[llamada de voz: contesta hablado, una o dos frases, menos de 150 caracteres; sin listas, markdown, " +
   "rutas ni código; si necesitas detalle, dilo corto y ofrece escribirlo; si preguntas con ask, opciones de 3 a 5 palabras; " +
   "siempre en este orden: una marca de estado (✅ ⚠️ ❌ ⏳ ❓), qué ha pasado, y ➡️ lo siguiente] ";
+const AWAY = "[no tengo el PC delante: no me cuentes cambios de código ni menciones ficheros; resume solo lo funcional y nombra funciones muy de pasada] ";
 const MARKS = { "✅": "listo", "⚠️": "ojo", "❌": "falla", "⏳": "en marcha", "❓": "te toca", "➡️": "luego",
   "🧪": "pruebas", "📝": "commit", "🚀": "subido", "🔍": "revisión" };
-
-const AWAY = "[no tengo el PC delante: no me cuentes cambios de código ni menciones ficheros; resume solo lo funcional y nombra funciones muy de pasada] ";
+const away = () => $("away").getAttribute("aria-pressed") === "true";
 
 async function send(text, spoken = false, where = null) {
-  const target = (spoken && coordinating) || runId;
-  if (!text || !(target || fresh)) return;
-  note(spoken ? `🎙 ${text}` : text, "user");
+  if (!text) return;
   if (where) text = `${text}\n[«esto» es lo que tengo bajo el cursor en el editor, ${where.at}:\n${where.code}]`;
-  text = ($("away").classList.contains("on") ? AWAY : "") + (spoken ? VOICE : "") + text;
-  if (fresh && !(spoken && coordinating)) { await create(text); return; }
-  await deliver(text, target);
+  text = (away() ? AWAY : "") + (spoken ? VOICE : "") + text;
+  const target = (spoken && coordinating) || shown;
+  try {
+    if (fresh && !(spoken && coordinating)) {
+      const { run } = await api("/api/agents", { prompt: text, repo: "." });
+      await refreshAgents();
+      return select(run);
+    }
+    if (!target) return note("Elige una tarjeta o una sesión, o pulsa Nueva.");
+    await api(`/api/agents/${target}/say`, { text });
+  } catch (error) { note(`No se pudo enviar: ${error.message}`); }
 }
 
-async function deliver(text, target) {
-  const doc = target === runId && $("chat").classList.contains("embedded") ? $("run").contentDocument : null;
-  const box = doc?.querySelector("textarea");
-  if (box) {
-    const type = (value) => {
-      Object.getOwnPropertyDescriptor($("run").contentWindow.HTMLTextAreaElement.prototype, "value").set.call(box, value);
-      box.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-    type(text);
-    await new Promise((r) => setTimeout(r, 50));
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, ctrlKey: true, bubbles: true }));
-    await new Promise((r) => setTimeout(r, 100));
-    if (!box.value) return;
-    type("");
-  }
-  const answer = await fetch(`/api/run/${target}/message`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-  if (!answer.ok) note(`No se pudo enviar: ${(await answer.json()).error?.message}`, "note");
-}
+const cursor = () => shown && byId(shown)?.task ? fetch(`/_taskdesk/cursor/${shown}`).then((r) => r.ok ? r.json() : null) : Promise.resolve(null);
+const stepChange = (dir, buffer = false) => shown && fetch(`/_taskdesk/step/${shown}/${dir}${buffer ? "?buffer" : ""}`, { method: "POST" });
+const outWithThis = async () => send("Esto fuera.", false, await cursor());
 
+// --- voice ---
+
+const speak = (text) => call.say(text);
 const call = {
-  active: false, muted: false, recorder: null, lastVoice: 0, threshold: 0.02,
-
+  active: false, deaf: false, recorder: null, lastVoice: 0, threshold: 0.02,
   get playing() { return speechSynthesis.speaking; },
-
   say(text) {
-    if (!this.active || this.muted) return;
+    if (!this.active) return;
     const plain = text.replace(/```[\s\S]*?```/g, " (código) ").replace(/`([^`]*)`/g, "$1")
       .replace(/(✅|⚠️|❌|⏳|❓|➡️|🧪|📝|🚀|🔍)/gu, (mark) => ` ${MARKS[mark]}: `).replace(/\p{Extended_Pictographic}️?/gu, " ")
       .replace(/https?:\/\/\S+/g, "enlace").replace(/[*_#>|~-]+/g, " ").replace(/\s+/g, " ").trim();
@@ -389,25 +478,22 @@ const call = {
     const spanish = speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang) && !/mbrola/i.test(v.name));
     utterance.voice = spanish.find((v) => /piper|davefx/i.test(v.name)) || spanish.find((v) => /^es[-_]es$/i.test(v.lang) && !/\+/.test(v.name)) || spanish[0] || null;
     utterance.rate = Number($("rate").value);
-    utterance.onerror = (event) => note(`La voz falló: ${event.error}`, "note");
+    utterance.onerror = (event) => note(`La voz falló: ${event.error}`);
     this.spoken = `${this.spoken || ""} ${plain}`.slice(-2000).toLowerCase();
     let started = false;
     utterance.onstart = () => { started = true; };
-    setTimeout(() => started || note(`La voz no arranca con «${utterance.voice?.name || "ninguna"}» (${spanish.length} voces en español)`, "note"), 8000);
+    setTimeout(() => started || note(`La voz no arranca con «${utterance.voice?.name || "ninguna"}» (${spanish.length} voces en español)`), 8000);
     speechSynthesis.resume();
     speechSynthesis.speak(utterance);
   },
-
-  echoes(words) {
-    return this.playing && words.filter((w) => this.spoken.includes(w.toLowerCase())).length > words.length * 0.6;
+  echoes(words) { return this.playing && words.filter((w) => this.spoken.includes(w.toLowerCase())).length > words.length * 0.6; },
+  hush() { speechSynthesis.cancel(); },
+  async open() {
+    this.stream ||= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    return this.stream;
   },
-
-  hush() {
-    speechSynthesis.cancel();
-  },
-
   async start() {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const stream = await this.open();
     const context = new AudioContext();
     const analyser = context.createAnalyser();
     context.createMediaStreamSource(stream).connect(analyser);
@@ -420,7 +506,6 @@ const call = {
     $("state").textContent = "";
     this.threshold = Math.max(0.02, floor * 3);
     this.active = true;
-    this.stream = stream;
     this.context = context;
     this.timer = setInterval(() => {
       const now = Date.now();
@@ -431,9 +516,9 @@ const call = {
       $("dot").title = $("dot").ariaLabel = mode[1];
       $("level").style.setProperty("--l", `${Math.min(100, current / this.threshold * 25)}%`);
       $("level").style.setProperty("--c", mode[0]);
-      $("level").title = `${mode[1]} · mic ${current.toFixed(3)} · umbral ${this.threshold.toFixed(3)} (raya 1) · cortar voz ${(this.threshold * 2).toFixed(3)} (raya 2)`;
       this.loudSince = current > this.threshold * 2 ? this.loudSince || now : 0;
       if (this.playing && this.loudSince && now - this.loudSince > 300) this.hush();
+      if (this.held) return;
       if (current > this.threshold) {
         this.lastVoice = now;
         if (!this.recorder) this.listen(now);
@@ -443,91 +528,105 @@ const call = {
       }
     }, 50);
   },
-
-  listen(startedAt) {
+  async listen(startedAt) {
     const chunks = [];
-    const recorder = new MediaRecorder(this.stream);
-    const where = $("changes").hidden ? null : fetch(`/_taskdesk/cursor/${shown}`).then((r) => r.ok ? r.json() : null);
+    const recorder = new MediaRecorder(await this.open());
+    const where = cursor();
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = async () => {
       if (Date.now() - startedAt < 500) return;
       const form = new FormData();
       form.append("audio", new Blob(chunks, { type: recorder.mimeType }), "speech.webm");
       const answer = await fetch("/_taskdesk/stt", { method: "POST", body: form });
-      if (!answer.ok) { note(`Whisper falló: ${answer.status}`, "note"); return; }
-      const text = (await answer.json()).text.replace(/[\[(][^\])]*[\])]/g, " ").replace(/\s+/g, " ").trim();
-      const words = text.split(" ").filter((w) => /\p{L}/u.test(w));
-      if (!words.length || /amara|subt[ií]tulos|gracias por ver/i.test(text) || this.echoes(words)) return;
-      this.hush();
-      if (asked.session) { asked.answer(asked.pick(text)); return; }
-      const step = text.toLowerCase().match(/^(siguiente|anterior)( cambio)?[.!]?$/);
-      if (step && !$("changes").hidden) {
-        stepChange(step[1] === "siguiente" ? 1 : -1);
-        return;
-      }
-      send(text, true, await where);
+      if (!answer.ok) { note(`Whisper falló: ${answer.status}`); return; }
+      heard((await answer.json()).text, await where);
     };
     recorder.start();
     this.recorder = recorder;
   },
-
+  async hold(down) {
+    if (down && !this.held) {
+      this.held = true;
+      this.hush();
+      if (this.recorder) { this.recorder.stop(); this.recorder = null; }
+      await this.listen(Date.now());
+      $("state").textContent = "🎙 hablando… (suelta Espacio)";
+    } else if (!down && this.held) {
+      this.held = false;
+      this.recorder?.stop();
+      this.recorder = null;
+      $("state").textContent = "";
+    }
+  },
   stop() {
     this.active = false;
     this.hush();
     clearInterval(this.timer);
     this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
     this.context?.close();
     $("state").textContent = "";
   },
 };
 
+function heard(raw, where) {
+  const text = raw.replace(/[\[(][^\])]*[\])]/g, " ").replace(/\s+/g, " ").trim();
+  const words = text.split(" ").filter((w) => /\p{L}/u.test(w));
+  if (!words.length || /amara|subt[ií]tulos|gracias por ver/i.test(text) || call.echoes(words)) return;
+  call.hush();
+  if (asked.current) { asked.answer(asked.pick(text)); return; }
+  const said = text.toLowerCase().replace(/[.!¡]/g, "").trim();
+  const step = said.match(/^(siguiente|anterior)( cambio)?$/);
+  if (step && byId(shown)?.task) { stepChange(step[1] === "siguiente" ? 1 : -1); return; }
+  send(text, true, where);
+}
+
+// --- questions (taskdesk ask) ---
+
 const ORDINALS = ["primera", "segunda", "tercera", "cuarta"];
 const asked = {
-  session: null, options: [], shown: "",
-  async poll() {
-    for (const session of [shown, coordinating && masterSession].filter(Boolean)) {
-      const pending = await fetch(`/_taskdesk/ask/${session}`).then((r) => r.json());
-      if (!pending.question) continue;
-      const key = session + pending.question;
-      if (key === this.shown) return;
-      [this.session, this.options, this.shown] = [session, pending.options, key];
-      $("ask").querySelector("p").textContent = pending.question;
-      $("ask").querySelector("article").innerHTML = pending.detail ? (await import("https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js")).marked.parse(pending.detail) : "";
-      $("ask").classList.toggle("full", Boolean(pending.detail));
-      $("ask").querySelector("div").replaceChildren(...pending.options.map((o, i) => {
-        const button = Object.assign(document.createElement("button"), { onclick: () => this.answer(o) });
-        button.append(Object.assign(document.createElement("b"), { textContent: i + 1 }), o);
-        return button;
-      }));
-      $("ask").hidden = false;
-      call.say(`${pending.question} ${pending.options.map((o, i) => `${ORDINALS[i] || i + 1}: ${o}`).join(". ")}`);
-      return;
-    }
-    if (this.session) [this.session, this.shown, $("ask").hidden] = [null, "", true];
+  current: null, key: "",
+  show(agent) {
+    const pending = agent?.ask;
+    const key = pending ? agent.session + pending.question : "";
+    if (key === this.key) return;
+    this.key = key;
+    this.current = pending ? { session: agent.session, options: pending.options } : null;
+    $("ask").hidden = !pending;
+    if (!pending) return;
+    $("ask").querySelector("p").textContent = pending.question;
+    $("ask").querySelector("article").innerHTML = pending.detail ? md(pending.detail) : "";
+    $("ask").querySelector("div").replaceChildren(...pending.options.map((o, i) => {
+      const button = Object.assign(document.createElement("button"), { onclick: () => this.answer(o), textContent: o });
+      button.append(Object.assign(document.createElement("kbd"), { textContent: i + 1 }));
+      return button;
+    }));
+    call.say(`${pending.question} ${pending.options.map((o, i) => `${ORDINALS[i] || i + 1}: ${o}`).join(". ")}`);
   },
   pick(text) {
     const said = text.toLowerCase();
     const index = ORDINALS.findIndex((o) => said.includes(o));
     const number = said.match(/\b([1-4])\b/);
-    return this.options[index >= 0 ? index : number ? number[1] - 1 : -1]
-      || this.options.find((o) => said.includes(o.toLowerCase())) || text;
+    return this.current.options[index >= 0 ? index : number ? number[1] - 1 : -1]
+      || this.current.options.find((o) => said.includes(o.toLowerCase())) || text;
   },
   async answer(text) {
-    await fetch(`/_taskdesk/ask/${this.session}`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answer: text }) });
-    note(`❓ ${text}`, "user");
-    [this.session, $("ask").hidden] = [null, true];
+    if (!this.current) return;
+    await fetch(`/_taskdesk/ask/${this.current.session}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: text }) });
+    note(`❓ ${text}`);
+    this.current = null;
+    $("ask").hidden = true;
   },
 };
-setInterval(() => asked.poll(), 1500);
 
-const stepChange = (dir, buffer = false) => fetch(`/_taskdesk/step/${shown}/${dir}${buffer ? "?buffer" : ""}`, { method: "POST" });
+// --- gestures ---
 
 const gestures = {
   async toggle() {
     if (this.video) {
       this.video.srcObject.getTracks().forEach((t) => t.stop());
       this.video = null;
+      $("gestures").setAttribute("aria-pressed", "false");
       $("gestures").classList.remove("on");
       $("pose").textContent = "";
       return;
@@ -541,6 +640,7 @@ const gestures = {
     this.video = Object.assign(document.createElement("video"), { muted: true, playsInline: true });
     this.video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
     await this.video.play();
+    $("gestures").setAttribute("aria-pressed", "true");
     $("gestures").classList.add("on");
     let held = "", since = 0, fired = false;
     const tick = () => {
@@ -564,58 +664,138 @@ const gestures = {
     tick();
   },
 };
-$("gestures").onclick = () => gestures.toggle().catch((e) => note(`Gestos: ${e.message}`, "note"));
 
-const paint = () => {
+// --- controls ---
+
+const prefs = () => api("/api/prefs", { away: away(), voice: call.active }).catch(() => {});
+const paintCall = () => {
   $("callbar").hidden = !call.active;
   $("call").hidden = $("coord").hidden = call.active;
   $("handoff").hidden = Boolean(coordinating);
-  $("mute").classList.toggle("on", Boolean(call.deaf));
+  $("callwho").textContent = coordinating ? "Master" : byId(shown)?.label || "";
+  $("mute").classList.toggle("on", call.deaf);
 };
-const dial = async (toMaster) => {
+async function dial(toMaster) {
   try {
     if (call.active) { call.stop(); coordinating = null; }
-    else { coordinating = toMaster ? await master() : null; connect(); await call.start(); }
-  } catch (error) {
-    note(`No arranca la llamada: ${error.name}: ${error.message}`, "note");
-  }
+    else {
+      if (toMaster) coordinating = (await api("/api/master", {})).run;
+      await call.start();
+    }
+  } catch (error) { note(`No arranca la llamada: ${error.name}: ${error.message}`); }
   call.deaf = false;
-  paint();
+  paintCall();
+  prefs();
+  refreshAgents();
+}
+const setTab = (tab) => {
+  $("panes").dataset.tab = tab;
+  for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
 };
-$("fold").onclick = () => {
-  const folded = document.body.classList.toggle("folded");
-  localStorage.setItem("taskdesk-folded", folded ? "1" : "0");
-  $("fold").textContent = folded ? "»" : "«";
-  $("fold").title = $("fold").ariaLabel = folded ? "Desplegar sesiones" : "Plegar sesiones";
+const view = async (which) => {
+  $("shownvim").setAttribute("aria-pressed", String(which === "nvim"));
+  $("showlens").setAttribute("aria-pressed", String(which === "lens"));
+  if (which === "lens" && shown && $("lens").src === "about:blank") {
+    $("lens").dataset.loading = "1";
+    try { $("lens").src = (await api(`/_taskdesk/lens/${shown}`)).url; } catch (error) { $("lens").src = "about:blank#error"; note(`Lens: ${error.message}`); }
+    delete $("lens").dataset.loading;
+  }
+  setTab("ide");
+  paintHead();
 };
-if (localStorage.getItem("taskdesk-folded") === "1") $("fold").onclick();
-$("away").classList.toggle("on", localStorage.getItem("taskdesk-away") === "1");
-$("away").onclick = () => localStorage.setItem("taskdesk-away", $("away").classList.toggle("on") ? "1" : "0");
-$("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
-$("rate").oninput = () => {
-  localStorage.setItem("taskdesk-rate", $("rate").value);
-  $("rate").title = `${$("rate").value}×`;
+$("shownvim").onclick = () => view("nvim");
+$("showlens").onclick = () => view("lens");
+const toggleSteps = () => {
+  showSteps = !showSteps;
+  document.querySelectorAll("details.steps").forEach((d) => { d.open = showSteps; });
 };
-$("rate").oninput();
-$("mute").onclick = () => { call.deaf = !call.deaf; paint(); };
+const nudgeRate = (delta) => {
+  $("rate").value = (Number($("rate").value) + delta).toFixed(1);
+  $("rate").oninput();
+};
+const newSession = () => {
+  fresh = true;
+  shown = null;
+  history.replaceState(null, "", location.pathname);
+  group = null;
+  $("log").replaceChildren();
+  paintSidebar();
+  note(`Sesión nueva en ${config.root}: escribe o di lo primero (p. ej. «retoma la 5723 en stt»).`);
+  $("say").focus();
+};
+
+$("tabs").onclick = (e) => e.target.dataset.tab && setTab(e.target.dataset.tab);
 $("call").onclick = () => dial(false);
 $("coord").onclick = () => dial(true);
 $("hangup").onclick = () => dial(false);
-$("handoff").onclick = async () => { coordinating = await master(); paint(); };
-$("new").onclick = () => {
-  fresh = true;
-  runId = null;
-  history.replaceState(null, "", location.pathname);
-  $("log").innerHTML = "";
-  $("chat").classList.remove("embedded");
-  $("run").src = "about:blank";
-  $("resume").hidden = true;
-  $("terminal").src = $("graph").src = "about:blank";
-  document.querySelector("main").classList.add("solo");
-  note(`Sesión nueva en ${root}: di o escribe lo primero (p. ej. «retoma la 5723 en stt»).`, "note");
-  if (!call.active) $("call").click();
+$("mute").onclick = () => { call.deaf = !call.deaf; paintCall(); };
+$("handoff").onclick = async () => { coordinating = (await api("/api/master", {})).run; paintCall(); };
+$("gestures").onclick = () => gestures.toggle().catch((e) => note(`Gestos: ${e.message}`));
+$("away").setAttribute("aria-pressed", String(localStorage.getItem("taskdesk-away") === "1"));
+$("away").classList.toggle("on", away());
+$("away").onclick = () => {
+  const on = !away();
+  $("away").setAttribute("aria-pressed", String(on));
+  $("away").classList.toggle("on", on);
+  localStorage.setItem("taskdesk-away", on ? "1" : "0");
+  prefs();
+};
+$("rate").value = localStorage.getItem("taskdesk-rate") || "1.2";
+$("rate").oninput = () => {
+  localStorage.setItem("taskdesk-rate", $("rate").value);
+  $("ratelabel").textContent = `${String($("rate").value).replace(".", ",")}×`;
+};
+$("rate").oninput();
+$("help").onclick = () => { $("keys").hidden = !$("keys").hidden; };
+$("refresh").onclick = () => refreshCards(true).catch((e) => note(e.message));
+$("new").onclick = newSession;
+$("prev").onclick = () => stepChange(-1);
+$("next").onclick = () => stepChange(1);
+$("out").onclick = outWithThis;
+$("changes").onclick = () => api(`/_taskdesk/changes/${shown}`, {}).then((c) => { $("hunk").textContent = `${c.changed.length} ficheros cambiados`; setTab("ide"); })
+  .catch((e) => note(`Cambios falló: ${e.message}`));
+$("stop").onclick = () => api(`/api/agents/${shown}/stop`, {}).then(refreshAgents);
+$("drop").onclick = async () => {
+  if (!confirm(`¿Borrar «${byId(shown)?.label}» de la lista? Se para si está trabajando; el worktree se queda.`)) return;
+  await api(`/api/agents/${shown}/forget`, {});
+  await refreshAgents();
+  select(null);
 };
 document.querySelector("form").onsubmit = (e) => { e.preventDefault(); send($("say").value.trim()); $("say").value = ""; };
+
+// Keys: in the desk itself, and from the terminal (its ttyd page posts Alt+keys, see `taskdesk ttyd-index`).
+const KEYS = {
+  ArrowRight: () => stepChange(1), ArrowLeft: () => stepChange(-1), j: () => stepChange(1), k: () => stepChange(-1),
+  x: outWithThis, m: () => (call.active && coordinating ? dial(false) : call.active ? null : dial(true)), n: newSession,
+  h: toggleSteps, l: () => view($("showlens").getAttribute("aria-pressed") === "true" ? "nvim" : "lens"), "+": () => nudgeRate(0.1), "-": () => nudgeRate(-0.1), "?": () => $("help").onclick(),
+  "1": () => asked.current?.options[0] && asked.answer(asked.current.options[0]),
+  "2": () => asked.current?.options[1] && asked.answer(asked.current.options[1]),
+  "3": () => asked.current?.options[2] && asked.answer(asked.current.options[2]),
+  "4": () => asked.current?.options[3] && asked.answer(asked.current.options[3]),
+};
+const shortcut = (key, alt) => {
+  if (alt && /^[1-9]$/.test(key)) { order[Number(key) - 1]?.(); return true; }
+  const action = KEYS[key.length === 1 ? key.toLowerCase() : key] || (key === "Escape" && (() => { $("keys").hidden = true; }));
+  if (!action) return false;
+  action();
+  return true;
+};
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.closest?.("input, textarea, select, [contenteditable]");
+  if (typing && !(e.altKey && e.key !== "Alt")) return;
+  if (e.ctrlKey || e.metaKey) return;
+  if (e.key === " " && !e.altKey) { e.preventDefault(); if (!e.repeat) call.hold(true); return; }
+  if (shortcut(e.key, e.altKey)) e.preventDefault();
+});
+document.addEventListener("keyup", (e) => { if (e.key === " ") call.hold(false); });
+window.addEventListener("message", (e) => {
+  const data = e.data || {};
+  if (data.taskdesk === "key" && e.source === $("terminal").contentWindow) shortcut(data.key, true);
+  for (const [frame, run] of diagrams) {
+    if (frame.contentWindow === e.source && data.taskdesk === "open") openIn(run, data.path, data.line);
+  }
+});
+
 const usage = async () => {
   const limits = await fetch("/_taskdesk/usage").then((r) => r.json());
   for (const [id, name] of [["five_hour", "5 h"], ["seven_day", "Semana"]]) {
@@ -623,38 +803,38 @@ const usage = async () => {
     $(id).hidden = !l;
     if (!l) continue;
     $(id).style.setProperty("--p", l.used_percentage);
-    $(id).style.setProperty("--c", l.used_percentage < 60 ? "#22c55e" : l.used_percentage < 85 ? "#eab308" : "#ef4444");
+    $(id).style.setProperty("--c", l.used_percentage < 60 ? "#5aa9ff" : l.used_percentage < 85 ? "#e8a33d" : "#ef4444");
     $(id).title = `${name}: ${Math.round(l.used_percentage)}%, se reinicia ${new Date(l.resets_at * 1000)
-      .toLocaleString("es-ES", {weekday: "short", hour: "2-digit", minute: "2-digit"})}`;
+      .toLocaleString("es-ES", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`;
   }
 };
-usage();
-setInterval(usage, 60000);
+
+// agent_show (from the master) brings a session up.
 let seen = Infinity;
 fetch("/_taskdesk/focus").then((r) => r.json()).then((f) => { seen = f.at || 0; });
 setInterval(async () => {
-  if (!boss()) return;
   const wanted = await fetch("/_taskdesk/focus").then((r) => r.json());
   if (!(wanted.at > seen)) return;
   seen = wanted.at;
-  if (call.active && !coordinating) {
-    coordinating = runId;
-    paint();
-  }
-  params.set("session", wanted.session);
-  params.delete("master");
-  params.delete("call");
-  history.replaceState(null, "", `?${params}`);
-  load();
+  if (call.active && !coordinating) { coordinating = shown; paintCall(); }
+  select(wanted.run);
 }, 2000);
+
 if (params.get("call")) {
-  const start = document.createElement("button");
-  start.id = "start";
-  start.textContent = "Pulsa para empezar la llamada";
-  start.onclick = () => { start.remove(); $("call").click(); };
-  document.body.appendChild(start);
+  const start = Object.assign(document.createElement("button"), { id: "start", textContent: "Pulsa para empezar la llamada" });
+  start.onclick = () => { start.remove(); dial(params.get("call") === "master"); };
+  document.body.append(start);
 }
-load();
+connect();
+usage();
+setInterval(usage, 60000);
+setInterval(() => refreshAgents().catch(() => {}), 3000);
+setInterval(() => refreshCards().catch(() => {}), 60000);
+await refreshAgents();
+refreshCards().catch((e) => { $("cardnote").textContent = e.message; });
+if (shown) select(shown);
+else if (agents.length) select((agents.find((a) => !a.master) || agents[0]).run);
+paintCall();
 </script>
 </body>
 </html>
