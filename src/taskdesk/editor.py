@@ -39,8 +39,9 @@ class Editor:
         where = ["new-window", "-t", f"={self.workspace.tmux}:"] if windows.returncode == 0 else [
             "new-session", "-d", "-e", "TASKDESK=1", "-s", self.workspace.tmux]
         if "nvim" not in windows.stdout.split():
+            self.workspace.nvim_socket.unlink(missing_ok=True)
             subprocess.run(["tmux", *where, "-n", f"vim - {self.workspace.task}", "-c", str(self.workspace.path),
-                            "nvim", *nvim_args], check=True)
+                            "nvim", "--listen", str(self.workspace.nvim_socket), *nvim_args], check=True)
 
     def close(self) -> None:
         subprocess.run(["tmux", "kill-session", "-t", f"={self.workspace.tmux}"], capture_output=True, check=False)
