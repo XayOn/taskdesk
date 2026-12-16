@@ -19,7 +19,7 @@ VIEWER = Path(os.environ.get(
     "TASKDESK_UA_VIEWER",
     Path.home() / "devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs",
 ))
-STATE = Path.home() / ".local/state/taskdesk/ua"
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "taskdesk/ua"
 # How the browser reaches the dashboards when they are not on 127.0.0.1: «https://ua.example/{port}».
 PUBLIC = os.environ.get("TASKDESK_UA_PUBLIC", "")
 
