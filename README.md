@@ -89,7 +89,7 @@ terminal; every other key stays nvim's.
 | `TASKDESK_TTYD` | `http://127.0.0.1:7681` |
 | `TASKDESK_LENS` (CBM Lens of codebase-memory-mcp) | `http://127.0.0.1:9749` |
 | `TASKDESK_UA_VIEWER` (Understand Anything's `viewer.mjs`) | `~/devel/Understand-Anything/understand-anything-plugin/packages/viewer/bin/viewer.mjs` |
-| `TASKDESK_UA_PUBLIC` (dashboards' public URL, `{port}` replaced) | unset: `http://127.0.0.1:<port>` |
+| `TASKDESK_UA_PUBLIC` (dashboards' public URL, `{port}` replaced; without `{port}`, the desk proxies them on that host) | unset: `http://127.0.0.1:<port>` |
 | `TASKDESK_STT` (OpenAI-compatible Whisper) | `http://127.0.0.1:2022` |
 | `TASKDESK_STT_LANGUAGE` | `es` |
 | `TASKDESK_HOST` / `TASKDESK_PORT` | `127.0.0.1` / `4830` |

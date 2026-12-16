@@ -11,12 +11,14 @@ import re
 from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 import uvicorn
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.background import BackgroundTask
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
@@ -346,7 +348,42 @@ app = Starlette(lifespan=lifespan, exception_handlers={Problem: problem, TaskErr
                                                            headers={"Cache-Control": "no-cache"})),
 ])
 
+# With TASKDESK_UA_PUBLIC a single host (no {port}), the desk proxies the dashboards on it, picking the viewer by its
+# token: ?token= on the page, then a cookie for its assets (the dashboard uses absolute paths, so no path prefix).
+UA_HOST = urlparse(ua.PUBLIC).hostname if ua.PUBLIC and "{port}" not in ua.PUBLIC else None
+HOP = {"host", "connection", "keep-alive", "transfer-encoding", "upgrade", "content-length", "content-encoding"}
+
+
+async def ua_proxy(request: Request) -> Response:
+    token = request.query_params.get("token") or request.cookies.get("ua")
+    infos = []
+    for state in ua.STATE.glob("*.json"):
+        try:
+            infos.append(json.loads(state.read_text()))
+        except (OSError, ValueError):
+            pass
+    info = next((i for i in infos if token and i.get("token") == token), None)
+    if not info:
+        return Response("no dashboard for this token", 404)
+    upstream = await client.send(client.build_request(
+        request.method, f"{info['origin']}{request.url.path}", params=request.query_params, content=await request.body(),
+        headers={k: v for k, v in request.headers.items() if k.lower() not in HOP}, timeout=httpx.Timeout(None),
+    ), stream=True)
+    response = StreamingResponse(upstream.aiter_raw(), upstream.status_code,
+                                 {k: v for k, v in upstream.headers.items() if k.lower() not in HOP},
+                                 background=BackgroundTask(upstream.aclose))
+    response.set_cookie("ua", token, httponly=True, secure=True, samesite="lax")
+    return response
+
+
+ua_app = Starlette(routes=[Route("/{path:path}", ua_proxy, methods=["GET", "POST", "HEAD"])])
+
+
+async def by_host(scope, receive, send):
+    host = dict(scope.get("headers") or []).get(b"host", b"").decode().split(":")[0]
+    await (ua_app if UA_HOST and host == UA_HOST else app)(scope, receive, send)
+
 
 def serve() -> None:
-    uvicorn.run(app, host=os.environ.get("TASKDESK_HOST", "127.0.0.1"), port=int(os.environ.get("TASKDESK_PORT", "4830")),
+    uvicorn.run(by_host, host=os.environ.get("TASKDESK_HOST", "127.0.0.1"), port=int(os.environ.get("TASKDESK_PORT", "4830")),
                 timeout_graceful_shutdown=2)
