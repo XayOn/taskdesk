@@ -135,11 +135,24 @@
     #panes[data-tab="conv"] #ide, #panes[data-tab="ide"] #conv { display: none; }
     #conv { border-right: 0; }
   }
-  @media (max-width: 720px) { body { grid-template-columns: 0 1fr; } nav { display: none; } }
+  #menu { display: none; }
+  @media (max-width: 720px) {
+    body { height: 100dvh; grid-template: auto auto 1fr / minmax(0, 1fr); }
+    header { gap: 8px; padding: 8px 12px; }
+    #count, #state, #usage, #ratebox, #gestures, #away, #help, #coord kbd, #tabs, #ide { display: none !important; }
+    #menu { display: inline-grid; place-items: center; width: 40px; min-height: 40px; border-radius: 8px; border: 1px solid var(--edge); background: none; }
+    nav, body.folded nav { display: none; max-height: 60dvh; border-right: 0; border-bottom: 1px solid var(--line); }
+    body.menu nav { display: flex; }
+    main { grid-row: 3; }
+    #panes { grid-template-columns: minmax(0, 1fr); }
+    #conv { display: flex !important; }
+    #convhead { padding: 10px 12px; }
+  }
 </style>
 </head>
 <body>
 <header>
+  <button id="menu" aria-label="Tarjetas y sesiones" aria-expanded="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <span id="brand">taskdesk</span>
   <span id="count"></span>
   <span id="state" role="status"></span>
@@ -272,6 +285,10 @@ function cardButton({ ref, badge, badgeClass, title, sub, current, dot, onclick 
 }
 
 let order = [];
+$("menu").onclick = () => $("menu").setAttribute("aria-expanded", document.body.classList.toggle("menu"));
+document.querySelector("nav").addEventListener("click", (e) => {
+  if (e.target.closest("#cards > *, #sessions > *, #new")) { document.body.classList.remove("menu"); $("menu").setAttribute("aria-expanded", "false"); }
+});
 function paintSidebar() {
   order = [];
   const filter = $("cardfilter"), states = [...new Set(cards.map((c) => c.status).filter(Boolean))].sort();
