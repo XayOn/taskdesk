@@ -11,6 +11,9 @@
   :root { --bg: #0f1115; --panel: #13161b; --raised: #1b1f26; --line: #262b33; --edge: #3a414b; --text: #e6e8eb; --soft: #c9cfd6;
     --mute: #9aa3ad; --amber: #e8a33d; --amber-text: #f3c67f; --blue: #5aa9ff; --red: #f2a59f; --mono: "JetBrains Mono", monospace; }
   body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto 1fr / 280px minmax(0, 1fr); background: var(--bg); color: var(--text); font: 14px Inter, system-ui, sans-serif; }
+  * { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: var(--soft); }
   button { font: inherit; color: inherit; cursor: pointer; }
   kbd { margin-left: 6px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--edge); font: 11px var(--mono); color: var(--mute); }
   .pill { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--edge); background: none; color: var(--soft); font-size: 12px; }
