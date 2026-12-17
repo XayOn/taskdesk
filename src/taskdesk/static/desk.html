@@ -113,6 +113,7 @@
   form { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
   #say { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--edge); background: var(--bg); color: var(--text); font: inherit; }
   #send { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--blue); color: var(--bg); font-weight: 600; }
+  #send.stop { min-width: 44px; padding: 0; background: var(--red); font-size: 18px; }
   #ide { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #0b0d10; }
   #idehead { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--mute); font: 12px var(--mono); }
   #idehead .view { min-height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--mute); font: 12px var(--mono); }
@@ -326,6 +327,7 @@ function paintHead() {
   if (a?.issue_url) $("issue").href = a.issue_url;
   $("changes").hidden = !a?.task;
   $("stop").hidden = !a || !a.connected;
+  paintSend();
   $("drop").hidden = !a || a.master;
   const tmux = a?.tmux;
   if (($("terminal").dataset.tmux || "") !== (tmux || "")) {
@@ -791,7 +793,19 @@ $("drop").onclick = async () => {
   await refreshAgents();
   select(null);
 };
-document.querySelector("form").onsubmit = (e) => { e.preventDefault(); send($("say").value.trim()); $("say").value = ""; };
+const busy = () => !$("say").value.trim() && byId(shown)?.status === "working";
+function paintSend() {
+  const stop = busy();
+  $("send").classList.toggle("stop", stop);
+  $("send").setAttribute("aria-label", stop ? "Interrumpir" : "Enviar");
+  $("send").textContent = stop ? "■" : "Enviar";
+}
+$("say").oninput = paintSend;
+document.querySelector("form").onsubmit = (e) => {
+  e.preventDefault();
+  if (busy()) return api(`/api/agents/${shown}/interrupt`, {}).catch((error) => note(`No se pudo interrumpir: ${error.message}`));
+  send($("say").value.trim()); $("say").value = ""; paintSend();
+};
 
 // Keys: in the desk itself, and from the terminal (its ttyd page posts Alt+keys, see `taskdesk ttyd-index`).
 const KEYS = {

@@ -172,6 +172,7 @@ class Runner:
     def say(self, run: str, text: str) -> Agent:
         agent = self.get(run)
         self._connect(agent)
+        self._event(agent, {"kind": "user", "text": text})
         agent.inbox.put_nowait(text)
         return agent
 
@@ -226,7 +227,6 @@ class Runner:
                     while not agent.reconnect:
                         text = await agent.inbox.get()
                         self._status(agent, "working")
-                        self._event(agent, {"kind": "user", "text": text})
                         await client.query(text)
                         async for message in client.receive_response():
                             self._record(agent, message)
